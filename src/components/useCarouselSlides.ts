@@ -2,93 +2,147 @@ import { useEffect, useReducer, useRef } from 'react'
 import type { Product } from '../data/types.ts'
 
 /**
- * Which slides the stage renders, and how they move between selections.
+ * Slide model for the looping hero carousel.
  *
- * Steady state: only prev / active / next (looping), at offsets -1, 0, +1.
- * - STEP (new index = old ±1 in the same list, n >= 3): slides keep their keys and move one
- *   slot (CSS transform transition). The newcomer enters from ±2; the one pushed out leaves
- *   to ∓2 and fades, then is removed.
- * - JUMP (anything else: rail, "Lihat semua", recommendation, search, DEALS, category, or
- *   lists of 1–2 items): crossfade. Old slides fade out in place, new ones fade/scale in.
- *
- * Phases: "enter" renders the start state without transition; two frames later it becomes
- * "in" and transitions to its target. "leave" slides are removed after LEAVE_MS.
+ * Rules (they are what makes left and right swipes identical):
+ *  1. Every slide element PERSISTS for the whole life of a list, keyed by product id
+ *     (+ copy number, see 3). DOM order never changes. Moving a DOM node cancels its running
+ *     CSS transition (that was the right-swipe jump), so we never insert, remove or reorder
+ *     slides during a slide transition.
+ *  2. Each slide is positioned purely by its offset from the active one: translateX(off*100%).
+ *     Offsets -2..+2 are displayed (±2 invisible, already in place for the next step);
+ *     farther ones stay mounted with display:none.
+ *  3. Short lists are repeated virtually until there are at least 5 positions (V >= 5), so
+ *     n = 2, 3, 4 use the same code path as long lists (e.g. n=3 -> A B C A B C).
+ *     n = 1 has no neighbours; n = 0 renders nothing.
+ *  4. A STEP moves the virtual position by dir = ±1. A slide whose offset changes by more than
+ *     one (the loop seam) is first placed, invisible and with transitions off, one slot beyond
+ *     its new offset on the incoming side (newOff + dir), then two frames later it transitions
+ *     in. Left and right are the same code with the sign of dir flipped.
+ *  5. Anything that isn't a ±1 step (list change, far jump) is a CROSSFADE: the current layer
+ *     fades out as a whole, a new layer (new generation) fades in. Only here are elements
+ *     created or removed, and never inside a sliding layer.
  */
-export type SlideMode = 'slide' | 'fade'
-export type Slide = {
+export type SlideState = {
   key: string
   product: Product
-  offset: number // target offset
-  phase: 'enter' | 'in' | 'leave'
-  mode: SlideMode
-  from: number // start offset while entering
+  off: number // offset to render now
+  displayed: boolean // false = display:none (far away)
+  hidden: boolean // opacity 0 (±2, seam pre-position, entering layer)
+  noTrans: boolean // place instantly (seam pre-position, entering layer)
 }
+export type Layer = { gen: number; leaving: boolean; enter: boolean; slides: SlideState[] }
 
 const LEAVE_MS = 450
 
-type Mem = { listKey: string; index: number; slides: Slide[]; seq: number }
-
-function trioFor(items: Product[], index: number) {
-  const n = items.length
-  if (!n) return []
-  const act = { off: 0, p: items[index] }
-  if (n === 1) return [act]
-  return [{ off: -1, p: items[(index - 1 + n) % n] }, act, { off: 1, p: items[(index + 1) % n] }]
+type Gen = {
+  gen: number
+  items: Product[]
+  n: number
+  V: number
+  vpos: number
+  dir: number // last step direction, for seam pre-positioning
+  seam: Set<number> // virtual indexes in their pre-position this frame
+  enter: boolean
 }
 
-export function useCarouselSlides(items: Product[], index: number) {
+const copiesFor = (n: number) => (n <= 1 ? 1 : Math.ceil(5 / n))
+
+/** Signed circular distance of virtual index v from vpos, in (-V/2, V/2]. */
+function offOf(v: number, vpos: number, V: number) {
+  let d = (((v - vpos) % V) + V) % V
+  if (d > V / 2) d -= V
+  return d
+}
+
+function makeGen(gen: number, items: Product[], index: number): Gen {
+  const n = items.length
+  return { gen, items, n, V: n * copiesFor(n), vpos: index, dir: 0, seam: new Set(), enter: gen > 0 }
+}
+
+function slidesOf(g: Gen): SlideState[] {
+  const out: SlideState[] = []
+  for (let v = 0; v < g.V; v++) {
+    const p = g.items[v % g.n]
+    const o = g.n === 1 ? 0 : offOf(v, g.vpos, g.V)
+    const isSeam = g.seam.has(v)
+    const off = isSeam ? o + g.dir : o
+    out.push({
+      key: `${p.id}~${Math.floor(v / g.n)}`,
+      product: p,
+      off,
+      displayed: Math.abs(o) <= 2 || isSeam,
+      hidden: Math.abs(off) >= 2 || isSeam || g.enter,
+      noTrans: isSeam || g.enter,
+    })
+  }
+  return out
+}
+
+/**
+ * @param dirHint set by the carousel just before it selects a neighbour (swipe or tap), so
+ *   a 2-item list (where "next" and "previous" are the same product) knows which way to go.
+ */
+export function useCarouselSlides(items: Product[], index: number, dirHint: { current: number }) {
   const [, force] = useReducer((x: number) => x + 1, 0)
-  const mem = useRef<Mem>({ listKey: '', index: -1, slides: [], seq: 0 })
+  const st = useRef<{ cur: Gen | null; listKey: string; index: number; leaving: { g: Gen; slides: SlideState[] }[]; gens: number }>({
+    cur: null,
+    listKey: '',
+    index: -1,
+    leaving: [],
+    gens: 0,
+  })
+  const s = st.current
   const listKey = items.map((p) => p.id).join(',')
-  const m = mem.current
   const n = items.length
 
-  // Computed during render (idempotent: a repeated render with the same inputs is a no-op,
-  // which also keeps React StrictMode's double render harmless).
-  if (m.listKey !== listKey || m.index !== index) {
+  // Computed during render; idempotent for identical inputs (StrictMode-safe).
+  if (s.listKey !== listKey || s.index !== index) {
+    const g = s.cur
     let dir = 0
-    if (m.listKey === listKey && n >= 3) {
-      if (index === (m.index + 1) % n) dir = 1
-      else if (index === (m.index - 1 + n) % n) dir = -1
+    if (g && s.listKey === listKey && n >= 2) {
+      const curIdx = g.vpos % n
+      const hint = dirHint.current
+      if (hint && (curIdx + hint + n) % n === index) dir = hint
+      else if ((curIdx + 1) % n === index) dir = 1
+      else if ((curIdx - 1 + n) % n === index) dir = -1
     }
-    const trio = trioFor(items, index)
-    const kept = m.slides.filter((s) => s.phase === 'leave') // already leaving: let them finish
-    const live = m.slides.filter((s) => s.phase !== 'leave')
-    const next: Slide[] = []
+    dirHint.current = 0
 
-    if (dir !== 0) {
-      const used = new Set<string>()
-      for (const t of trio) {
-        const old = live.find((s) => !used.has(s.key) && s.product.id === t.p.id && Math.abs(s.offset - t.off) <= 1)
-        if (old) {
-          used.add(old.key)
-          next.push({ ...old, offset: t.off, phase: 'in' })
-        } else {
-          next.push({ key: `${t.p.id}#${m.seq++}`, product: t.p, offset: t.off, phase: 'enter', mode: 'slide', from: t.off + dir })
-        }
+    if (g && dir) {
+      // STEP: same elements, new offsets; mark loop-seam slides for pre-positioning.
+      const next = (g.vpos + dir + g.V) % g.V
+      g.seam = new Set()
+      for (let v = 0; v < g.V; v++) {
+        const before = offOf(v, g.vpos, g.V)
+        const after = offOf(v, next, g.V)
+        if ((Math.abs(before) <= 2 || Math.abs(after) <= 2) && Math.abs(after - before) > 1) g.seam.add(v)
       }
-      for (const s of live) {
-        if (!used.has(s.key)) kept.push({ ...s, phase: 'leave', mode: 'slide', offset: s.offset - dir })
-      }
+      g.vpos = next
+      g.dir = dir
     } else {
-      for (const s of live) kept.push({ ...s, phase: 'leave', mode: 'fade' })
-      for (const t of trio) {
-        next.push({ key: `${t.p.id}#${m.seq++}`, product: t.p, offset: t.off, phase: 'enter', mode: 'fade', from: t.off })
-      }
+      // CROSSFADE: retire the current layer, start a new generation.
+      if (g && g.n) s.leaving.push({ g, slides: slidesOf(g).map((x) => ({ ...x, hidden: true, noTrans: false })) })
+      s.cur = n ? makeGen(s.gens++, items, index) : null
     }
-    m.listKey = listKey
-    m.index = index
-    m.slides = kept.concat(next)
+    s.listKey = listKey
+    s.index = index
   }
 
-  // enter -> in, two frames later (so the start state is painted first).
-  const hasEnter = m.slides.some((s) => s.phase === 'enter')
+  const cur = s.cur
+  const pending = !!cur && (cur.enter || cur.seam.size > 0)
+
+  // Two frames after a pre-position (seam or entering layer), release it to transition.
   useEffect(() => {
-    if (!hasEnter) return
+    if (!pending) return
     let r2 = 0
     const r1 = requestAnimationFrame(() => {
       r2 = requestAnimationFrame(() => {
-        mem.current.slides = mem.current.slides.map((s) => (s.phase === 'enter' ? { ...s, phase: 'in' } : s))
+        const c = st.current.cur
+        if (c) {
+          c.seam = new Set()
+          c.enter = false
+        }
         force()
       })
     })
@@ -98,17 +152,17 @@ export function useCarouselSlides(items: Product[], index: number) {
     }
   })
 
-  // Remove leaving slides once their transition is over.
-  const timers = useRef<Map<string, number>>(new Map())
+  // Remove faded-out layers.
+  const timers = useRef(new Map<number, number>())
   useEffect(() => {
-    for (const s of mem.current.slides) {
-      if (s.phase !== 'leave' || timers.current.has(s.key)) continue
-      const key = s.key
+    for (const l of st.current.leaving) {
+      const gen = l.g.gen
+      if (timers.current.has(gen)) continue
       timers.current.set(
-        key,
+        gen,
         window.setTimeout(() => {
-          timers.current.delete(key)
-          mem.current.slides = mem.current.slides.filter((x) => x.key !== key)
+          timers.current.delete(gen)
+          st.current.leaving = st.current.leaving.filter((x) => x.g.gen !== gen)
           force()
         }, LEAVE_MS),
       )
@@ -119,5 +173,7 @@ export function useCarouselSlides(items: Product[], index: number) {
     return () => t.forEach((id) => clearTimeout(id))
   }, [])
 
-  return m.slides
+  const layers: Layer[] = s.leaving.map((l) => ({ gen: l.g.gen, leaving: true, enter: false, slides: l.slides }))
+  if (cur) layers.push({ gen: cur.gen, leaving: false, enter: cur.enter, slides: slidesOf(cur) })
+  return layers
 }

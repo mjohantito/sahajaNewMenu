@@ -4,7 +4,7 @@ import type { Product } from '../data/types.ts'
 import AnimatedPrice from './AnimatedPrice.tsx'
 import ProductImage from './ProductImage.tsx'
 import './Stage.css'
-import { useCarouselSlides, type Slide } from './useCarouselSlides.ts'
+import { useCarouselSlides, type SlideState } from './useCarouselSlides.ts'
 
 type Props = {
   items: Product[]
@@ -31,14 +31,16 @@ const GHOST_CLICK_MS = 450 // ignore the click the browser fires after a drag
 export default function Stage({ items, selectedId, selectedTotal, onSelect }: Props) {
   const n = items.length
   const index = Math.max(0, items.findIndex((p) => p.id === selectedId))
-  const slides = useCarouselSlides(items, index)
+  // Direction of the selection the carousel itself is about to make (swipe or neighbour tap).
+  const dirHint = useRef(0)
+  const layers = useCarouselSlides(items, index, dirHint)
 
   const stageRef = useRef<HTMLElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
   const suppressUntil = useRef(0)
   // Latest values for the native event handlers.
-  const live = useRef({ items, index, onSelect })
-  live.current = { items, index, onSelect }
+  const live = useRef({ items, index, onSelect, dirHint })
+  live.current = { items, index, onSelect, dirHint }
 
   useEffect(() => {
     const stage = stageRef.current
@@ -74,10 +76,12 @@ export default function Stage({ items, selectedId, selectedTotal, onSelect }: Pr
       stage.classList.remove('is-dragging')
       suppressUntil.current = Date.now() + GHOST_CLICK_MS
       if (!commit) return
-      const { items: list, index: i, onSelect: select } = live.current
+      const { items: list, index: i, onSelect: select, dirHint: hint } = live.current
       const len = list.length
       if (len < 2) return
+      // Same path for both directions, only the sign differs.
       const dir = dx < 0 ? 1 : -1 // finger to the left = next product
+      hint.current = dir
       select(list[(i + dir + len) % len].id)
     }
     const move = (e: PointerEvent) => {
@@ -157,42 +161,61 @@ export default function Stage({ items, selectedId, selectedTotal, onSelect }: Pr
       onClickCapture={onClickCapture}
     >
       <div className="stage__track" ref={trackRef}>
-        {slides.map((s) => (
-          <SlideView
-            key={s.key}
-            slide={s}
-            total={s.offset === 0 && s.phase !== 'leave' ? selectedTotal : basePrice(s.product)}
-            position={`${items.indexOf(s.product) + 1} dari ${n}`}
-            onTap={s.phase === 'in' && Math.abs(s.offset) === 1 ? () => onSelect(s.product.id) : undefined}
-          />
+        {layers.map((layer) => (
+          <div key={layer.gen} className={`stage__layer${layer.leaving ? ' is-leaving' : ''}`}>
+            {layer.slides.map((sl) => {
+              const active = sl.off === 0 && !layer.leaving
+              const side = Math.abs(sl.off) === 1 && !layer.leaving && !sl.hidden
+              return (
+                <SlideView
+                  key={sl.key}
+                  slide={sl}
+                  active={active}
+                  fadeIn={layer.enter}
+                  total={active ? selectedTotal : basePrice(sl.product)}
+                  position={`${items.indexOf(sl.product) + 1} dari ${n}`}
+                  onTap={
+                    side
+                      ? () => {
+                          dirHint.current = sl.off // tapping the right one = +1, left = -1
+                          onSelect(sl.product.id)
+                        }
+                      : undefined
+                  }
+                />
+              )
+            })}
+          </div>
         ))}
       </div>
     </section>
   )
 }
 
-function SlideView({ slide, total, position, onTap }: { slide: Slide; total: number; position: string; onTap?: () => void }) {
-  const { product: p, phase, mode } = slide
-  const entering = phase === 'enter'
-  const leaving = phase === 'leave'
-  const offset = entering ? slide.from : slide.offset
-  const active = slide.offset === 0 && !leaving
-  const hidden = entering || leaving
+type SlideProps = { slide: SlideState; active: boolean; fadeIn: boolean; total: number; position: string; onTap?: () => void }
+
+function SlideView({ slide, active, fadeIn, total, position, onTap }: SlideProps) {
+  const { product: p, off, displayed, hidden, noTrans } = slide
   const cls = [
     'slide',
-    offset === 0 ? 'is-center' : 'is-side',
+    off === 0 ? 'is-center' : 'is-side',
     active ? 'is-active' : '',
     hidden ? 'is-hidden' : '',
-    entering ? 'no-trans' : '',
-    entering && mode === 'fade' ? 'is-fade-in' : '',
-    leaving ? 'is-leaving' : '',
+    noTrans ? 'no-trans' : '',
+    fadeIn ? 'is-fade-in' : '',
   ]
     .filter(Boolean)
     .join(' ')
+  const style = {
+    transform: `translate3d(${off * 100}%, 0, 0)${fadeIn ? ' scale(0.96)' : ''}`,
+    display: displayed ? undefined : 'none',
+  }
+  // Far-away slides stay mounted (stable DOM order) but empty: no image to load or paint.
+  if (!displayed) return <div className={cls} style={style} aria-hidden="true" />
   return (
     <div
       className={cls}
-      style={{ transform: `translate3d(${offset * 100}%, 0, 0)${entering && mode === 'fade' ? ' scale(0.96)' : ''}` }}
+      style={style}
       aria-hidden={!active}
       aria-roledescription="slide"
       aria-label={position}

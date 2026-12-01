@@ -223,8 +223,9 @@ async function full(page) {
   const s = await sync(page)
   const sheet = await text(page, '.sheet__long')
   const dom = await page.evaluate(() => ({
-    slides: document.querySelectorAll('.slide').length,
-    leaving: document.querySelectorAll('.slide.is-leaving').length,
+    // visible slides in the current layer (prev, active, next); ±2 are mounted but hidden
+    slides: document.querySelectorAll('.stage__layer:not(.is-leaving) .slide:not(.is-hidden)').length,
+    leaving: document.querySelectorAll('.stage__layer.is-leaving').length,
     track: document.querySelector('.stage__track').style.transform,
   }))
   const p = byName(s.stage)
@@ -261,7 +262,8 @@ const settledIn = (f, name) => inSync(f, name) && f.sheetOk && f.slides === 3 &&
   const { ctx, page } = await open()
   const cdp = await ctx.newCDPSession(page)
   const sideBoxes = async () => {
-    const els = await page.$$('.slide.is-side:not(.is-leaving) .slide__visual')
+    // visible neighbours only (±2 are mounted but hidden; far ones are display:none)
+    const els = await page.$$('.stage__layer:not(.is-leaving) .slide.is-side:not(.is-hidden) .slide__visual')
     const boxes = await Promise.all(els.map((e) => e.evaluate((v) => v.getBoundingClientRect().toJSON())))
     return boxes.sort((a, b) => a.x - b.x)
   }
@@ -329,7 +331,15 @@ const settledIn = (f, name) => inSync(f, name) && f.sheetOk && f.slides === 3 &&
     }
     document.querySelectorAll('.slide').forEach(rec)
     window.__slideObs = new MutationObserver((ms) =>
-      ms.forEach((m) => (m.type === 'childList' ? m.addedNodes.forEach(rec) : rec(m.target))),
+      ms.forEach((m) =>
+        m.type === 'childList'
+          ? m.addedNodes.forEach((node) => {
+              rec(node)
+              // a crossfade adds a whole new .stage__layer: record the slides inside it
+              if (node.querySelectorAll) node.querySelectorAll('.slide').forEach(rec)
+            })
+          : rec(m.target),
+      ),
     )
     window.__slideObs.observe(document.querySelector('.stage__track'), { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] })
   })
@@ -342,8 +352,8 @@ const settledIn = (f, name) => inSync(f, name) && f.sheetOk && f.slides === 3 &&
     return m ? parseInt(m[1], 10) / 100 : 0
   }
   const moved = log.filter((e) => new Set(e.tfs.map(off)).size > 1)
-  const fadedIn = log.filter((e) => e.fadeIn).length
-  check(fadedIn === 3 && moved.length === 0, `rail jump -> crossfade: 3 new slides faded in place, no slide moved (${fadedIn} faded, ${moved.length} moved)`)
+  const fadedIn = log.filter((e) => e.fadeIn && Math.abs(off(e.tfs[e.tfs.length - 1])) <= 1).length
+  check(fadedIn === 3 && moved.length === 0, `rail jump -> crossfade: 3 new visible slides faded in place, no slide moved (${fadedIn} faded, ${moved.length} moved)`)
   // and a loop step DOES slide: Cappuccino -> Kopi Tubruk is "previous"
   await recordSlides()
   await railTap(page, 'Kopi Tubruk')

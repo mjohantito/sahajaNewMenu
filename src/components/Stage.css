@@ -59,12 +59,9 @@
   z-index: 2;
   cursor: pointer;
 }
-.slide.is-leaving {
-  z-index: 1;
-  pointer-events: none;
-}
 .slide.is-hidden {
   opacity: 0;
+  pointer-events: none; /* ±2 and pre-positioned slides are never tappable */
 }
 .slide.no-trans,
 .slide.no-trans .slide__visual,
@@ -256,4 +253,16 @@
   opacity: 0;
   transform: translate3d(0, 0.25em, 0);
   transition: none;
+}
+
+/* Layers: one per generation (crossfade = old layer fades out, new one fades in). */
+.stage__layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+.stage__layer.is-leaving {
+  pointer-events: none;
 }

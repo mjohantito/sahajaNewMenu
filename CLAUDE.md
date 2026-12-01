@@ -100,7 +100,7 @@ MatePad. Old-engine behaviour is unverified, so keep the baseline strictly and i
 **"Old-browser risks" list** (feature → fallback) in every phase report.
 
 At the end of each phase: `npm run build` must pass (it runs the compat check), run the dev server, run
-`node scripts/screenshot.mjs` (1280x800, 1920x1200, 1024x640, 1180x820 iPad, light + dark, using the local
+`node scripts/screenshot.mjs` (1280x800, 1920x1200, 1024x640, 1180x820, light + dark, using the local
 Chrome via playwright-core) and check the screenshots, make **one git commit** for the phase,
 then tell the user what to test on the tablet.
 
@@ -119,6 +119,8 @@ then tell the user what to test on the tablet.
 - `node scripts/scenarios.mjs [url] [outDir]`: interaction checks at 1280x800 (rail/stage sync,
   search, empty state, simulated keyboard, overlay, DEALS, options). Extend it in each step;
   all checks must PASS.
+- `node scripts/swipe-frames.mjs [url] [w] [h]`: frame-by-frame swipe jump/mirror test
+  (default 1373x922, the iPad's reported viewport). Must pass 12/12.
 - `node scripts/contrast.mjs`: WCAG contrast check of the tokens
 - `node scripts/gen-placeholders.mjs`: regenerate placeholder SVGs in `public/images`
 
@@ -148,11 +150,22 @@ then tell the user what to test on the tablet.
   - Selection (`useMenuState`) is the single source of truth. A swipe or neighbour tap calls
     `select()`; slides re-render from the selected index. That is why stage, rail and sheet
     can't desync, however fast the swipes.
-  - Loops: prev/active/next always exist (n >= 2). Only those 3 are rendered (+ leaving ones
-    for 450 ms).
-  - ±1 change in the same list (n >= 3) = SLIDE (keys kept, CSS transform transition 380 ms
-    ease-out; newcomer enters from ±2, the pushed-out one leaves to ∓2). Anything else
-    (rail jump, overlay, recommendation, search, DEALS, category, n <= 2) = CROSSFADE in place.
+  - **Never insert, remove or reorder slide elements during a slide transition.** Moving a
+    DOM node cancels its CSS transition: that caused the right-swipe jump (React reordered
+    keys on "previous"). Every slide persists for the life of a list, keyed by product id
+    (+ copy number), in a fixed DOM order, positioned only by `translateX(offset * 100%)`.
+  - Offsets -2..+2 are displayed (±2 at opacity 0, already in place); farther ones stay
+    mounted with `display: none` and no image. Lists of 2–4 are repeated virtually to >= 5
+    positions so they use the same path; n = 1 has no neighbours.
+  - Loop seam: a slide whose offset changes by > 1 is placed (invisible, transitions off) at
+    newOffset + dir, then released two frames later. Left and right are one code path with
+    the sign of `dir` flipped; swipe/tap pass the direction via `dirHint` (needed for n = 2).
+  - ±1 change in the same list = SLIDE (380 ms ease-out). Anything else (rail jump, overlay,
+    recommendation, search, DEALS, category) = CROSSFADE: the whole layer fades out and a
+    new layer (generation) fades in; only then are elements created/removed.
+  - `scripts/swipe-frames.mjs` records every visible slide's position on every frame during
+    left/right swipes (middle + both seams, n = 6/4/3/2/1/0) and fails on a first-frame jump,
+    a later spike, or a non-mirrored right swipe. Keep it at 12/12.
   - Gestures: pointer events, passive listeners, `touch-action: pan-y` on the stage. Axis lock
     at 8px; drag-follow = 0.55 × finger, max half a slot (inline transform on `.stage__track`,
     `will-change` only during the drag). Commit if |dx| > 22% of a slot or velocity > 0.35
