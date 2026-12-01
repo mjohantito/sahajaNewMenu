@@ -1,0 +1,105 @@
+.rail {
+  position: relative; /* offsetParent for ensureVisible */
+  flex: 0 0 var(--rail-w);
+  width: var(--rail-w);
+  height: 100%;
+  padding: var(--s-1) 0 var(--s-3);
+}
+
+.rail__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 6px 4px;
+  min-height: var(--touch);
+}
+
+.rail__thumb {
+  position: relative;
+  display: block;
+  width: var(--thumb);
+  height: var(--thumb);
+}
+.rail__thumb .pimg {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+/* Selected ring: pseudo-element, only its opacity animates. */
+.rail__thumb::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  right: -5px;
+  bottom: -5px;
+  border-radius: 50%;
+  border: 3px solid var(--outline-selected);
+  opacity: 0;
+  transition: opacity var(--t-med) var(--ease);
+  pointer-events: none;
+}
+.rail__item.is-selected .rail__thumb::after {
+  opacity: 1;
+}
+
+.rail__promo {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.375rem;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.rail__name {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  font-size: 12px;
+  font-size: max(12px, 0.75rem);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+.rail__item.is-selected .rail__name {
+  color: var(--text);
+}
+
+.rail__empty {
+  padding: var(--s-2) 6px;
+  text-align: center;
+}
+.rail__empty-title {
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.rail__empty-text {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  word-break: break-word;
+}
+.rail__empty-btn {
+  margin-top: var(--s-1);
+  min-height: var(--touch);
+  padding: 0 var(--s-2);
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}

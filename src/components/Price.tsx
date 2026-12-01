@@ -1,5 +1,6 @@
 import { basePrice, formatPrice } from '../data/menu.ts'
 import type { Product } from '../data/types.ts'
+import './Price.css'
 
 type Props = {
   product: Product

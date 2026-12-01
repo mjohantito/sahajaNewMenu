@@ -15,6 +15,15 @@ npm run preview    # serve the production build
 To open the dev server on the tablet, connect the tablet to the same Wi-Fi as this computer
 and open the "Network" URL that `npm run dev` prints (e.g. `http://192.168.1.20:5173`).
 
+## Layout
+
+"Concept A + carousel": a full-width top bar (brand, category pills, search, "Lihat semua",
+DEALS, dark/light), a slim thumbnail rail on the left, a large hero carousel in the centre
+(the active product big, the previous/next ones small and faded at the sides), and a fixed
+bottom sheet with the description, option chips (price preview only) and recommendations.
+"Lihat semua" opens every product in a grid. Nothing can be ordered: guests order at the
+cashier.
+
 ## Editing the menu
 
 All content lives in **`src/data/menu.json`**. Edit it, save, and rebuild (`npm run build`).
@@ -31,7 +40,10 @@ While `npm run dev` is running, changes show up immediately.
       "shortDescription": "…",         // one line, shown in the hero
       "longDescription": "…",          // a few sentences, shown in the bottom sheet
       "image": "images/es-kopi-susu.webp",  // file in public/images/ (hero, ~1000x1000)
-      "thumb": "images/es-kopi-susu-600.webp", // optional smaller copy for cards (~600x600)
+      "thumb": "images/es-kopi-susu-600.webp", // optional smaller copy for rail/cards (~600x600)
+      "imageType": "cutout",           // "cutout" (transparent background) or "photo" (square photo)
+      "tint": { "light": "#F3DDB8", "dark": "#3B2F22" },  // backdrop circle colour per theme
+      "hot": true,                     // optional: served hot, shows gentle steam in the hero
       "price": 18000,                  // rupiah, no dots: shown as "18rb"
       "promo": { "price": 15000 },     // optional: puts it in DEALS, shows a red badge + struck price
       "optionGroups": [
@@ -58,13 +70,26 @@ Tips:
 
 ### Product photos
 
+Two styles are supported, per product (`"imageType"`):
+
+- **`"cutout"` (recommended for the big hero):** the drink/food on a **transparent**
+  background (WebP or PNG with alpha). It sits on the product's tint circle, and its top
+  (straw, steam, cup rim) rises over the circle's edge. **Crop tight**: leave only a small
+  margin around the subject, or it will look small. Square canvas, subject centred, its
+  bottom resting near the bottom edge.
+- **`"photo"`:** a normal square photo. It is shown as a rounded square with a soft shadow,
+  overlapping the tint circle.
+
+`"tint"` is the circle colour: a soft colour that suits the product in light mode, and a
+deep, muted version for dark mode (it should stay quiet behind the image).
+
 - Put photos in **`public/images/`** and point `"image"` at them (`"images/name.webp"`).
 - Format: **WebP** (quality ~80). JPEG also works but is larger.
 - Size: **square**. `image` about **1000x1000 px** (big hero photo). Optional `thumb` about
   **600x600 px** (grid and recommendation cards); without `thumb` the cards use `image`.
   Aim for under ~150 KB per hero photo and ~60 KB per thumb so scrolling stays smooth.
-- Center the food/drink with some space around it; corners get rounded.
-- The current images are generated placeholders (marked "FOTO CONTOH"), made by
+- The current images are generated placeholders (cut-outs, plus one "photo" example
+  marked "FOTO CONTOH" for Kopi V60), made by
   `node scripts/gen-placeholders.mjs`. Replace them with real photos one by one.
 
 Convert a photo to WebP, e.g. with `cwebp -q 80 -resize 1000 1000 foto.jpg -o public/images/es-kopi-susu.webp`

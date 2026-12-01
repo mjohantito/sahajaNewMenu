@@ -1,6 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
-<defs><radialGradient id="bg" cx="40%" cy="30%" r="85%"><stop offset="0" stop-color="#f3dcb0"/><stop offset="1" stop-color="#c9935a"/></radialGradient></defs>
-<rect width="600" height="600" fill="url(#bg)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="80 157 440 440" width="600" height="600">
 <ellipse cx="300" cy="500" rx="170" ry="26" fill="#5a3a1a" opacity=".18"/>
 <ellipse cx="300" cy="470" rx="190" ry="40" fill="#fffaf0"/>
 <ellipse cx="300" cy="462" rx="150" ry="26" fill="#f1e6cf"/>
@@ -8,8 +6,4 @@
 <path d="M410 290 q70 0 70 50 q0 50 -76 50" fill="none" stroke="#fffaf0" stroke-width="22"/>
 <ellipse cx="290" cy="262" rx="120" ry="34" fill="#efe3c9"/>
 <ellipse cx="290" cy="264" rx="108" ry="28" fill="#3b2416"/>
-<g fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="10" stroke-linecap="round">
-<path d="M250 200c-20-26 20-40 0-70"/><path d="M300 190c-20-26 20-40 0-70"/><path d="M350 200c-20-26 20-40 0-70"/>
-</g>
-<text x="300" y="568" text-anchor="middle" font-family="sans-serif" font-size="18" letter-spacing="3" fill="#5a3a1a" opacity=".45">FOTO CONTOH</text>
 </svg>

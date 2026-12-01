@@ -1,9 +1,10 @@
 # Kedai Kopi Bersahaja: explore-only digital menu
 
-The full original brief is in `BRIEF.md`. Reference images are in `docs/reference/`
-(`wireframe.png` = layout to follow, `style-reference.png` = mood only: shapes, spacing and
-feel, NOT its colors or its cart/order/home screens). Use `docs/reference/logo.png` in the
-left pane header if it ever appears (alt text = brand name).
+The full original brief is in `BRIEF.md`. **The layout has since changed** (client-approved
+"Concept A + carousel", see Layout below); `docs/reference/wireframe.png` is now OUTDATED.
+`style-reference.png` = mood only: shapes, spacing and feel, NOT its colors or its
+cart/order/home screens. Use `docs/reference/logo.png` in place of the brand text in the top
+bar if it ever appears (alt text = brand name). Everything else in BRIEF.md still applies.
 
 ## Non-negotiables
 
@@ -19,7 +20,7 @@ left pane header if it ever appears (alt text = brand name).
   (older Chromium engine, likely no Google services). Layout must be fluid from
   1024x640 to 1920x1200. Never hardcode the viewport size.
 - **Old-browser baseline (Chrome 80 / ES2018).** `@vitejs/plugin-legacy` builds a modern
-  (Chrome 80+) bundle plus a legacy fallback. In CSS do NOT use: flexbox `gap` (Chrome 84;
+  bundle (compiled for Chrome 64+, ES2018 syntax) plus a legacy fallback. In CSS do NOT use: flexbox `gap` (Chrome 84;
   grid `gap` is fine), `aspect-ratio` (88, use the padding-top hack), `inset` (87),
   `:has()`, container queries, CSS nesting, `dvh`/`svh` without a `vh` fallback.
   The app height comes from the `--app-h` CSS var set in `src/kiosk.ts`.
@@ -44,16 +45,38 @@ selected pill = cream `#FFFADD` with dark text `#0F1A15`, accent `#E8728A`.
 - **Red (`--accent`) is only for DEALS and promo badges/prices.**
 - Radius: cards 20px, pills fully round, bottom sheet top corners 28px. Soft shadows.
 - 8px spacing grid (`--s-1` .. `--s-6`, in rem; the root font size is fluid, 16px at 1280x800).
-- Fonts: EB Garamond 600/700 for the brand name, hero product name and sheet title only.
+- Fonts: EB Garamond 600/700 for the brand name, hero product name and overlay title only.
   Plus Jakarta Sans 400/500/600/700 for everything else, including prices.
 - Theme is stored in `localStorage` (`kb-theme`) and applied before first paint in `index.html`.
 
-## Layout (see wireframe)
+## Layout: "Concept A + carousel" (replaces wireframe.png)
 
-Left pane ~28%: brand, category pills, 3-column product grid (scrolls on its own),
-search pinned at the bottom. Right pane: top bar (DEALS + theme toggle), hero snap
-carousel with the next image peeking at the right edge, and a fixed, non-draggable bottom
-sheet (~38% of the height) with details/options on the left and "Rekomendasi" on the right.
+```
+┌ top bar: Kedai Bersahaja | Kopi Non-kopi Snack (or inline search) | 🔍 ▦ Lihat semua  DEALS  ☾ ┐
+├ rail ┬───────────────────────── stage (tallest) ──────────────────────────────┤
+│ ◯    │   prev (0.6, 50%)      ACTIVE hero image (~60% stage h)    next        │
+│ ◯    │                         Name (Garamond) / desc / price                 │
+│ ◯    ├──────────── bottom sheet (~29% h, fixed, rounded top 28px) ────────────┤
+│ ...  │ long description + option groups (price preview) │ Rekomendasi → → →   │
+└──────┴─────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Top bar** (`TopBar.tsx`): brand, category pills, then search icon, "Lihat semua" (grid
+  icon), DEALS (red), theme toggle (label only >= 1360px wide). Search icon expands an
+  inline field over the pills (fade/slide, no width animation); × clears and closes it.
+- **Rail** (`Rail.tsx`, ~96px): round ~64px thumbnails + one-line 12px name, primary ring on
+  the selected one, red "%" dot on promos; lists category / deals / search results; keeps the
+  selected item in view. Empty search shows a compact empty state here.
+- **Stage** (`Stage.tsx`): index-based carousel. Slides are absolutely centred and placed with
+  `translateX(offset * 100%)`; neighbours' image scaled 0.6 + opacity 0.5, text hidden; only
+  index ±2 is rendered. Hero image box `--s` ≈ 60% of `--stage-h`. Each product has a tint
+  backdrop circle; cut-outs break out over its top edge, photos are a rounded framed square.
+- **Sheet** (`Sheet.tsx`): fixed ~29% height; long description + option chips + the
+  "Ini hanya menu…" note on the left; "Rekomendasi" horizontal row on the right.
+- **"Lihat semua"** (`AllProductsOverlay.tsx`): modal with all products grouped by category
+  in the Phase 2 card grid (3 columns, 4 from 1200px). Tap = select + close.
+- Sizes come from vars on `.app` (`layout.css`): `--topbar-h`, `--sheet-h`, `--stage-h`,
+  `--rail-w`, `--thumb`, all derived from `--app-h`.
 
 ## Process
 
@@ -61,7 +84,9 @@ Work in phases and **stop after each one** for the user to review on the tablet:
 
 1. Scaffold, tokens, fonts, theme toggle, two-pane shell with static placeholders. (done)
 2. Data model, category pills, grid, selection, search, on-screen keyboard fix. (done)
-3. Hero carousel, bottom sheet, option price preview, recommendations. (done)
+3. Hero carousel, bottom sheet, option price preview, recommendations. (done, then reworked:)
+   - 3a. Layout rework to "Concept A + carousel" (static stage). (done)
+   - 3b. Carousel behaviour: swipe/drag/velocity, transitions, float, steam, DEALS, idle reset.
 4. Deals view, idle reset (2 min), dark mode polish, debug overlay (long-press brand 3 s), empty states.
 5. Offline packaging: PWA build first, then the Capacitor Android wrapper as fallback.
 
@@ -70,7 +95,7 @@ MatePad. Old-engine behaviour is unverified, so keep the baseline strictly and i
 **"Old-browser risks" list** (feature → fallback) in every phase report.
 
 At the end of each phase: `npm run build` must pass (it runs the compat check), run the dev server, run
-`node scripts/screenshot.mjs` (1280x800, 1920x1200, 1024x640, light + dark, using the local
+`node scripts/screenshot.mjs` (1280x800, 1920x1200, 1024x640, 1180x820 iPad, light + dark, using the local
 Chrome via playwright-core) and check the screenshots, make **one git commit** for the phase,
 then tell the user what to test on the tablet.
 
@@ -86,8 +111,9 @@ then tell the user what to test on the tablet.
   know every DOM API (it misses e.g. `Element.replaceChildren`, Chrome 86): check MDN for new APIs.
 - `npm run check:compat`: the source part of the check on its own
 - `node scripts/screenshot.mjs [url] [outDir]`: headless screenshots (output is git-ignored)
-- `node scripts/scenarios.mjs [url] [outDir]`: interaction checks at 1280x800 (category, search,
-  empty state, simulated on-screen keyboard). Extend it in each phase; all checks must PASS.
+- `node scripts/scenarios.mjs [url] [outDir]`: interaction checks at 1280x800 (rail/stage sync,
+  search, empty state, simulated keyboard, overlay, DEALS, options). Extend it in each step;
+  all checks must PASS.
 - `node scripts/contrast.mjs`: WCAG contrast check of the tokens
 - `node scripts/gen-placeholders.mjs`: regenerate placeholder SVGs in `public/images`
 
@@ -95,21 +121,24 @@ then tell the user what to test on the tablet.
 
 - Content: `src/data/menu.json` (types in `src/data/types.ts`, helpers in `src/data/menu.ts`:
   `formatPrice` gives "10rb" / "12,5rb"). Image paths are relative to `public/` and go
-  through `imageUrl()` (uses `import.meta.env.BASE_URL`).
+  through `imageUrl()` (uses `import.meta.env.BASE_URL`). Per product: `imageType`
+  ("cutout" | "photo"), `tint` {light, dark} (backdrop colour, applied via `--tint-l/-d`
+  vars + `.tinted`), optional `hot` (steam effect, 3b). `ProductImage.tsx` renders both
+  image types for thumbs and the hero.
 - One state source: `src/state/useMenuState.ts` (view = category | deals, query, selectedId,
-  derived `list`). The hero carousel, grid and sheet all read it; the selection always stays
+  derived `list`). Stage, rail and sheet all read it; the selection always stays
   inside the current list. Selecting a product outside the list (recommendation) switches
   to its category. Clearing search returns to the selected product's category.
-- **On-screen keyboard:** the app never follows the shrinking window. `--app-h` is frozen
-  while an input is focused (`kiosk.ts`), the root font size is based on `--app-h` (not vh),
-  and only the search bar moves up via `transform` (`useKeyboardShift.ts`). A capture-phase
-  scroll listener resets any container the browser scrolls, except `.scroll-y` / `.scroll-x`
-  elements. Any new scroller MUST carry one of those classes.
-- **Hero carousel** (`HeroCarousel.tsx`): native scroll + CSS scroll-snap (`scroll-snap-stop:
-  always`), no JS animation. Carousel -> selection only after scrolling settles (120 ms, no
-  `scrollend`: Chrome 114) and no finger is down; selection -> carousel via a programmatic
-  `target` that blocks stale settles. Finger-lift is detected on `document` from remaining
-  touches. The sync is covered by `scripts/scenarios.mjs` (CDP touch swipes, fast flicks,
-  grid taps mid-swipe); keep those checks passing.
+- **On-screen keyboard:** search is in the top bar, so the keyboard never covers it. The app
+  never follows the shrinking window: `--app-h` is frozen while an input is focused
+  (`kiosk.ts`) and the root font size is based on `--app-h` (not vh). `useViewportGuard.ts`
+  counter-translates `.app` if the browser pans the visual viewport (iPad Safari). A
+  capture-phase scroll listener resets any container the browser scrolls, except
+  `.scroll-y` / `.scroll-x` elements. Any new scroller MUST carry one of those classes.
+- `min()` in a custom property is only set inside `@supports (width: min(1px, 2px))` with a
+  plain `calc()` before it (a var holding an unsupported function collapses at use time).
+- The Phase 3 scroll-snap carousel was replaced in 3a; its sync lessons still apply in 3b:
+  never let a late "settle" overwrite a newer explicit selection, and detect finger-lift on
+  `document` from the remaining touches so a lost touchend can't wedge the gesture state.
 - Options (`useOptions.ts`): price preview only, reset on product change; hero price =
   base (promo price if any) + deltas, animated by `AnimatedPrice` (transform/opacity).

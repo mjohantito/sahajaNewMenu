@@ -1,0 +1,116 @@
+/*
+ * Stage: the tallest area. Sizes derive from --stage-h (set on .app from --app-h),
+ * because container queries are not available on the Chrome 80 baseline.
+ *   --s     hero image box: ~60% of the stage height (capped by width)
+ *   --slot  distance between slide centres (neighbours sit one slot away)
+ */
+.stage {
+  /* Fallback without min() (Chrome < 79): a var holding an unsupported function would be
+     invalid at use time and collapse the image, so min() is only used behind @supports. */
+  --s: calc(var(--stage-h) * 0.6);
+  --slot: 40%;
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y; /* horizontal swipes are handled in JS (step 3b) */
+}
+
+@supports (width: min(1px, 2px)) {
+  .stage {
+    --s: min(calc(var(--stage-h) * 0.6), 34vw);
+  }
+}
+
+.slide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: var(--slot);
+  margin-left: calc(var(--slot) / -2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-1) 0 var(--s-2);
+}
+.slide.is-far {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.slide__visual {
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--s);
+  height: var(--s);
+}
+.slide.is-near .slide__visual,
+.slide.is-far .slide__visual {
+  transform: scale(0.6);
+  opacity: 0.5;
+}
+.slide.is-near .slide__badge,
+.slide.is-far .slide__badge {
+  opacity: 0;
+}
+.slide__badge {
+  top: 12%;
+  left: 6%;
+  font-size: 0.8125rem;
+  padding: 4px 12px;
+}
+
+.slide__text {
+  flex: 0 0 auto;
+  width: 100%;
+  margin-top: var(--s-2);
+  text-align: center;
+}
+.slide.is-near .slide__text,
+.slide.is-far .slide__text {
+  opacity: 0;
+}
+.slide__name {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 2.75rem;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.slide__desc {
+  margin: 6px auto 0;
+  max-width: 26em;
+  font-size: 1rem;
+  line-height: 1.4;
+  min-height: 2.8em; /* always 2 lines tall: no layout shift between products */
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.slide__price {
+  margin-top: var(--s-1);
+  font-size: 2.25rem;
+  line-height: 1.1;
+}
+
+/* ---------- Animated price (fade/slide on change) ---------- */
+.price-anim {
+  display: inline-block;
+  transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+}
+.price-anim.is-out {
+  opacity: 0;
+  transform: translate3d(0, -0.2em, 0);
+}
+.price-anim.is-pre {
+  opacity: 0;
+  transform: translate3d(0, 0.25em, 0);
+  transition: none;
+}

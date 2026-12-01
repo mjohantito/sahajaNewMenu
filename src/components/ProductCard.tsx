@@ -1,7 +1,7 @@
 import { memo } from 'react'
-import { thumbUrl } from '../data/menu.ts'
 import type { Product } from '../data/types.ts'
 import Price from './Price.tsx'
+import ProductImage from './ProductImage.tsx'
 import './ProductCard.css'
 
 type Props = {
@@ -21,15 +21,7 @@ function ProductCard({ product, selected = false, eager = false, onSelect }: Pro
       onClick={() => onSelect(product.id)}
     >
       <div className="card__img">
-        <img
-          src={thumbUrl(product)}
-          alt=""
-          width={600}
-          height={600}
-          loading={eager ? 'eager' : 'lazy'}
-          decoding="async"
-          draggable={false}
-        />
+        <ProductImage product={product} size="thumb" eager={eager} />
         {product.promo && <span className="badge">Promo</span>}
       </div>
       <div className="card__name">{product.name}</div>

@@ -41,8 +41,9 @@ function reducer(state: State, action: Action): State {
       return { view, query: '', selectedId: list[0] ? list[0].id : null }
     }
     case 'toggleDeals': {
-      const view: View =
-        state.view.kind === 'deals'
+      // DEALS is "on" only when visible: while searching, a tap shows the deals.
+      const dealsShown = state.view.kind === 'deals' && !state.query.trim()
+      const view: View = dealsShown
           ? { kind: 'category', categoryId: categoryOf(state.selectedId) }
           : { kind: 'deals' }
       return { view, query: '', selectedId: keepOrFirst(listFor(view, ''), state.selectedId) }

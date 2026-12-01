@@ -1,0 +1,200 @@
+/* Full-width top bar: brand | pills (or inline search) | actions. No flex gap (Chrome 80). */
+.topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: var(--topbar-h);
+  padding: 0 var(--s-3);
+  position: relative;
+  z-index: 3;
+}
+
+.brand {
+  flex: 0 0 auto;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 2rem;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  margin-right: var(--s-3);
+}
+
+.topbar__mid {
+  flex: 1 1 auto;
+  min-width: 0;
+  position: relative;
+  height: var(--control-h);
+}
+
+.pills {
+  display: flex;
+  height: 100%;
+  transition: opacity var(--t-med) var(--ease), transform var(--t-med) var(--ease);
+}
+.pill {
+  height: var(--control-h);
+  padding: 0 var(--s-2);
+  margin-right: var(--s-1);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pill.is-active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.is-searching .pills {
+  opacity: 0;
+  transform: translate3d(-8px, 0, 0);
+  pointer-events: none;
+}
+
+/* Inline search: lies over the pills, fades/slides in (no width animation). */
+.search {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  max-width: 28rem;
+  height: 100%;
+  opacity: 0;
+  transform: translate3d(12px, 0, 0);
+  pointer-events: none;
+  transition: opacity var(--t-med) var(--ease), transform var(--t-med) var(--ease);
+}
+.is-searching .search {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.search__box {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  padding: 0 4px 0 var(--s-2);
+  box-shadow: var(--shadow-soft);
+}
+.search__icon {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 1.25rem;
+  margin-right: var(--s-1);
+}
+.search__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text);
+  outline: none;
+}
+.search__input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.search__clear {
+  flex: 0 0 auto;
+  width: var(--touch);
+  height: var(--touch);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  font-size: 1.125rem;
+}
+.search__clear:active {
+  background: var(--pressed-overlay);
+}
+
+/* Right-hand actions */
+.topbar__actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  margin-left: var(--s-2);
+}
+.topbar__actions > * {
+  margin-left: var(--s-1);
+}
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-h);
+  height: var(--control-h);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.25rem;
+}
+.icon-btn.is-active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.icon-btn--label {
+  padding: 0 var(--s-2) 0 0.875rem;
+}
+.icon-btn__label {
+  margin-left: var(--s-1);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* The theme toggle shows its label only when there is room. */
+.icon-btn__label--wide {
+  display: none;
+}
+@media (min-width: 1360px) {
+  .icon-btn--theme {
+    padding: 0 var(--s-2) 0 0.875rem;
+  }
+  .icon-btn__label--wide {
+    display: inline;
+  }
+}
+
+.deals {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h);
+  padding: 0 var(--s-3) 0 var(--s-2);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: var(--shadow-soft);
+  position: relative;
+}
+.deals__icon {
+  font-size: 1.25rem;
+  margin-right: var(--s-1);
+}
+/* Active DEALS: inset ring in the background colour so it reads as "pressed in". */
+.deals::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  right: 3px;
+  bottom: 3px;
+  border-radius: inherit;
+  border: 2px solid var(--on-accent);
+  opacity: 0;
+  transition: opacity var(--t-med) var(--ease);
+  pointer-events: none;
+}
+.deals.is-active::after {
+  opacity: 1;
+}

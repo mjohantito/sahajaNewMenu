@@ -1,5 +1,7 @@
-// Generates warm-toned placeholder product images (SVG, 600x600) into public/images.
-// Replace them with real photos (WebP recommended, see README). Run: node scripts/gen-placeholders.mjs
+// Generates placeholder product images (SVG, 600x600) into public/images.
+// Most are CUT-OUTS (transparent background, like a WebP/PNG product cut-out); `photo: true`
+// items are square "photos" with a background, to show both supported styles.
+// Replace them with real images (see README). Run: node scripts/gen-placeholders.mjs
 import { mkdirSync, writeFileSync } from 'node:fs'
 
 const OUT = 'public/images'
@@ -12,7 +14,7 @@ const items = [
   { id: 'kopi-tubruk', kind: 'hot', layers: ['#2a1a10'], bg: ['#efd7a8', '#b97f45'] },
   { id: 'cappuccino', kind: 'hot', layers: ['#d8b48a'], foam: true, bg: ['#f5e2bd', '#cf9c63'] },
   { id: 'es-kopi-gula-aren', kind: 'iced', layers: ['#7a4a22', '#b07a45', '#f0e1c6'], bg: ['#f4dfb2', '#c98b4e'] },
-  { id: 'kopi-v60', kind: 'iced', layers: ['#5a3018'], clear: true, bg: ['#f2dcb2', '#bf8550'] },
+  { id: 'kopi-v60', kind: 'iced', layers: ['#5a3018'], clear: true, photo: true, bg: ['#f2dcb2', '#bf8550'] },
   { id: 'matcha-latte', kind: 'iced', layers: ['#7d9a4f', '#a9bf77', '#eef0d8'], bg: ['#eee6b8', '#a9b06a'] },
   { id: 'teh-tarik', kind: 'hot', layers: ['#c08a55'], foam: true, bg: ['#f6e0b4', '#d29a5c'] },
   { id: 'coklat-dingin', kind: 'iced', layers: ['#4a2618', '#7a4630', '#c7a184'], bg: ['#f1d9b0', '#b6784a'] },
@@ -63,9 +65,7 @@ function hot({ layers, foam }) {
   <ellipse cx="290" cy="262" rx="120" ry="34" fill="#efe3c9"/>
   <ellipse cx="290" cy="264" rx="108" ry="28" fill="${c}"/>
   ${foamArt}
-  <g fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="10" stroke-linecap="round">
-    <path d="M250 200c-20-26 20-40 0-70"/><path d="M300 190c-20-26 20-40 0-70"/><path d="M350 200c-20-26 20-40 0-70"/>
-  </g>`
+`
 }
 
 function plate({ food }) {
@@ -96,12 +96,21 @@ function plate({ food }) {
 
 for (const it of items) {
   const body = it.kind === 'iced' ? iced(it) : it.kind === 'hot' ? hot(it) : plate(it)
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
-  <defs><radialGradient id="bg" cx="40%" cy="30%" r="85%"><stop offset="0" stop-color="${it.bg[0]}"/><stop offset="1" stop-color="${it.bg[1]}"/></radialGradient></defs>
-  <rect width="600" height="600" fill="url(#bg)"/>
+  const bg = it.photo
+    ? `<defs><radialGradient id="bg" cx="40%" cy="30%" r="85%"><stop offset="0" stop-color="${it.bg[0]}"/><stop offset="1" stop-color="${it.bg[1]}"/></radialGradient></defs>
+  <rect width="600" height="600" fill="url(#bg)"/>`
+    : ''
+  const label = it.photo
+    ? `<text x="300" y="568" text-anchor="middle" font-family="sans-serif" font-size="18" letter-spacing="3" fill="#5a3a1a" opacity=".45">FOTO CONTOH</text>`
+    : ''
+  // Cut-outs are cropped tight around the subject (as a real cut-out should be);
+  // the photo keeps its full square frame.
+  const crop = it.photo ? '0 0 600 600' : { iced: '70 60 470 470', hot: '80 157 440 440', plate: '80 170 440 440' }[it.kind]
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${crop}" width="600" height="600">
+  ${bg}
   ${body}
-  <text x="300" y="568" text-anchor="middle" font-family="sans-serif" font-size="18" letter-spacing="3" fill="#5a3a1a" opacity=".45">FOTO CONTOH</text>
+  ${label}
 </svg>`
   writeFileSync(`${OUT}/${it.id}.svg`, svg.replace(/\n\s+/g, '\n'))
 }
-console.log(`wrote ${items.length} placeholders to ${OUT}`)
+console.log(`wrote ${items.length} placeholders to ${OUT} (cut-outs, except photo: ${items.filter((i) => i.photo).map((i) => i.id).join(', ')})`)

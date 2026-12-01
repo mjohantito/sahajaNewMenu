@@ -1,45 +1,4 @@
-.right {
-  --topbar-h: max(var(--touch), 3rem);
-  --sheet-h: calc(var(--app-h, 100vh) * 0.38);
-}
-
-/* ---------- Top bar ---------- */
-.topbar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  height: var(--topbar-h);
-}
-.deals,
-.theme-toggle {
-  display: inline-flex;
-  align-items: center;
-  height: var(--topbar-h);
-  padding: 0 var(--s-3) 0 var(--s-2);
-  border-radius: var(--radius-pill);
-  font-size: 0.9375rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  margin-right: var(--s-1);
-}
-.deals {
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: var(--shadow-soft);
-}
-.deals__icon,
-.theme-toggle__icon {
-  font-size: 1.25rem;
-  margin-right: var(--s-1);
-}
-.theme-toggle {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-/* ---------- Bottom sheet (fixed, not draggable) ---------- */
+/* Fixed, slimmer bottom sheet (~29% of the height); inner columns scroll. */
 .sheet {
   flex: 0 0 var(--sheet-h);
   height: var(--sheet-h);
@@ -48,31 +7,23 @@
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   box-shadow: var(--sheet-shadow);
   overflow: hidden;
+  position: relative;
+  z-index: 1;
 }
+
 .sheet__main {
   flex: 1 1 auto;
   min-width: 0;
-  padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4);
-}
-.sheet__title {
-  font-family: var(--font-serif);
-  font-weight: 600;
-  font-size: 1.75rem;
-  line-height: 1.15;
+  padding: var(--s-3) var(--s-3) var(--s-2) var(--s-4);
 }
 .sheet__long {
-  margin-top: var(--s-1);
   font-size: 0.9375rem;
   color: var(--muted);
-  max-width: 40em;
+  max-width: 44em;
 }
+
 .opt {
   margin-top: var(--s-2);
-}
-.opt__hint {
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 500;
 }
 .opt__label {
   font-size: 0.8125rem;
@@ -81,6 +32,11 @@
   letter-spacing: 0.06em;
   color: var(--muted);
   margin-bottom: var(--s-1);
+}
+.opt__hint {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
 }
 .chips {
   display: flex;
@@ -105,7 +61,7 @@
   font-weight: 600;
   opacity: 0.75;
 }
-/* Multi-select chips show a small check circle, so they read differently from single-select. */
+/* Multi-select chips show a check circle, so they read differently from single-select. */
 .chip__check {
   position: relative;
   flex: 0 0 auto;
@@ -137,59 +93,73 @@
   color: var(--on-primary);
 }
 .sheet__note {
-  margin-top: var(--s-2);
+  margin-top: var(--s-1);
   font-size: 0.8125rem;
   color: var(--muted);
 }
 
+/* Recommendations: horizontal row of small cards. */
 .sheet__recs {
-  flex: 0 0 30%;
-  width: 30%;
-  max-width: 22rem;
+  flex: 0 0 40%;
+  width: 40%;
+  max-width: 34rem;
   display: flex;
   flex-direction: column;
-  padding: var(--s-3) var(--s-3) 0 var(--s-1);
+  padding: var(--s-3) 0 var(--s-2);
+  min-width: 0;
 }
 .recs__title {
   font-size: 1rem;
   font-weight: 700;
-  margin-bottom: var(--s-1);
+  margin: 0 0 var(--s-1);
+  padding: 0 var(--s-3) 0 4px;
 }
-.recs__list {
+.recs__row {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  padding: 4px 4px var(--s-3);
-  margin: 0 -4px;
+  display: flex;
+  align-items: flex-start;
+  padding: 4px var(--s-3) var(--s-1) 4px;
 }
 .rec {
-  display: flex;
-  width: 100%;
-  align-items: center;
+  flex: 0 0 auto;
+  width: 8.5rem;
+  margin-right: 0.75rem;
+  padding: var(--s-1);
+  border-radius: var(--radius-card);
   background: var(--bg);
-  margin-bottom: var(--s-1);
+  box-shadow: var(--shadow-soft);
+  text-align: left;
 }
-.rec .card__img {
-  flex: 0 0 4.5rem;
-  width: 4.5rem;
-  padding-top: 4.5rem;
+.rec__img {
+  width: 100%;
+  padding-top: 70%;
+  border-radius: calc(var(--radius-card) - 6px);
 }
-.rec__text {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding-left: var(--s-2);
+.rec__name {
+  display: block;
+  margin-top: 6px;
+  padding: 0 2px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.rec .card__name {
-  min-height: 0;
-  margin-top: 0;
+.rec__price {
+  display: block;
+  padding: 0 2px;
+  font-size: 0.875rem;
 }
 
-/* Product change: sheet content and recommendations fade/slide in (transform + opacity). */
+/* Product change: content fades/slides in (transform + opacity). */
 .sheet__content,
-.recs__list {
+.recs__row {
   transition: transform var(--t-med) var(--ease), opacity var(--t-med) var(--ease);
 }
 .sheet__content.is-pre,
-.recs__list.is-pre {
+.recs__row.is-pre {
   opacity: 0;
   transform: translate3d(0, 8px, 0);
   transition: none;

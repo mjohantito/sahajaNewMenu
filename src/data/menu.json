@@ -21,6 +21,11 @@
       "shortDescription": "Espresso, susu segar, dan gula aren yang pas.",
       "longDescription": "Andalan kedai: espresso dari biji Gayo disangrai medium, dipadu susu segar dan sedikit gula aren. Manisnya lembut, kopinya tetap terasa. Paling enak diminum selagi dingin.",
       "image": "images/es-kopi-susu.svg",
+      "imageType": "cutout",
+      "tint": {
+        "light": "#F3DDB8",
+        "dark": "#3B2F22"
+      },
       "price": 18000,
       "promo": {
         "price": 15000
@@ -103,6 +108,12 @@
       "shortDescription": "Espresso dan air, bersih dan ringan.",
       "longDescription": "Dua shot espresso yang ditambah air panas atau es. Rasanya bersih dengan sentuhan cokelat dan karamel dari biji campuran Gayo dan Toraja.",
       "image": "images/americano.svg",
+      "imageType": "cutout",
+      "tint": {
+        "light": "#EED3AA",
+        "dark": "#33281D"
+      },
+      "hot": true,
       "price": 20000,
       "optionGroups": [
         {
@@ -113,13 +124,13 @@
             {
               "id": "dingin",
               "label": "Dingin",
-              "priceDelta": 0,
-              "default": true
+              "priceDelta": 0
             },
             {
               "id": "panas",
               "label": "Panas",
-              "priceDelta": 0
+              "priceDelta": 0,
+              "default": true
             }
           ]
         },
@@ -176,6 +187,12 @@
       "shortDescription": "Kopi tubruk tradisional, tebal dan harum.",
       "longDescription": "Bubuk kopi robusta Temanggung diseduh langsung dengan air mendidih, ditunggu sampai ampasnya turun. Pekat, harum, dan hangat seperti di rumah nenek.",
       "image": "images/kopi-tubruk.svg",
+      "imageType": "cutout",
+      "tint": {
+        "light": "#E9CFA3",
+        "dark": "#30261B"
+      },
+      "hot": true,
       "price": 12000,
       "optionGroups": [
         {
@@ -214,6 +231,12 @@
       "shortDescription": "Espresso, susu, dan busa yang lembut.",
       "longDescription": "Espresso dengan susu yang dikukus dan lapisan busa tebal. Seimbang antara rasa kopi dan creamy, cocok untuk menemani obrolan sore.",
       "image": "images/cappuccino.svg",
+      "imageType": "cutout",
+      "tint": {
+        "light": "#F2DCBA",
+        "dark": "#3A2E22"
+      },
+      "hot": true,
       "price": 25000,
       "optionGroups": [
         {
@@ -293,6 +316,11 @@
       "shortDescription": "Gula aren cair asli, kopi, dan susu.",
       "longDescription": "Gula aren cair yang kami masak sendiri, espresso, dan susu segar dalam satu gelas. Manis karamelnya khas dan tidak bikin enek.",
       "image": "images/es-kopi-gula-aren.svg",
+      "imageType": "cutout",
+      "tint": {
+        "light": "#F0D5A8",
+        "dark": "#3A2C1C"
+      },
       "price": 22000,
       "optionGroups": [
         {
@@ -372,6 +400,11 @@
       "shortDescription": "Seduh manual, pilih biji kesukaanmu.",
       "longDescription": "Kopi seduh manual dengan metode V60. Rasanya ringan dan jernih, menonjolkan karakter asli tiap biji. Tanyakan barista tentang catatan rasa hari ini.",
       "image": "images/kopi-v60.svg",
+      "imageType": "photo",
+      "tint": {
+        "light": "#EAD7B8",
+        "dark": "#32291F"
+      },
       "price": 28000,
       "optionGroups": [
         {
@@ -428,6 +461,11 @@
       "shortDescription": "Matcha Jepang dan susu segar.",
       "longDescription": "Bubuk matcha grade upacara dikocok halus, lalu dipadu susu segar. Pahit lembutnya teh hijau bertemu manis yang ringan.",
       "image": "images/matcha-latte.svg",
+      "imageType": "cutout",
+      "tint": {
+        "light": "#DCE5C0",
+        "dark": "#26331F"
+      },
       "price": 26000,
       "optionGroups": [
         {
@@ -502,6 +540,12 @@
       "shortDescription": "Teh hitam dan susu kental, ditarik sampai berbusa.",
       "longDescription": "Teh hitam pekat dengan susu kental manis yang dituang tinggi berkali-kali sampai berbusa. Manis, creamy, dan menghangatkan.",
       "image": "images/teh-tarik.svg",
+      "imageType": "cutout",
+      "tint": {
+        "light": "#F2D7B0",
+        "dark": "#3A2D1F"
+      },
+      "hot": true,
       "price": 15000,
       "promo": {
         "price": 12500
@@ -515,13 +559,13 @@
             {
               "id": "dingin",
               "label": "Dingin",
-              "priceDelta": 0,
-              "default": true
+              "priceDelta": 0
             },
             {
               "id": "panas",
               "label": "Panas",
-              "priceDelta": 0
+              "priceDelta": 0,
+              "default": true
             }
           ]
         },
@@ -579,6 +623,11 @@
       "shortDescription": "Cokelat pekat dan susu dingin.",
       "longDescription": "Cokelat bubuk asli dari Jawa Timur dimasak dengan susu, disajikan dingin dengan es. Pekat, manis, dan disukai segala usia.",
       "image": "images/coklat-dingin.svg",
+      "imageType": "cutout",
+      "tint": {
+        "light": "#E8CDB8",
+        "dark": "#33241D"
+      },
       "price": 22000,
       "optionGroups": [
         {
@@ -653,6 +702,11 @@
       "shortDescription": "Teh melati dan perasan lemon segar.",
       "longDescription": "Teh melati diseduh pekat, diberi perasan lemon segar dan sedikit madu. Asam manisnya menyegarkan, cocok di siang yang panas.",
       "image": "images/es-teh-lemon.svg",
+      "imageType": "cutout",
+      "tint": {
+        "light": "#F5E2A8",
+        "dark": "#3A3219"
+      },
       "price": 12000,
       "optionGroups": [
         {
@@ -709,6 +763,12 @@
       "shortDescription": "Jahe bakar, serai, dan gula batu.",
       "longDescription": "Jahe merah dibakar lalu direbus bersama serai, daun pandan, dan gula batu. Hangat di tenggorokan, pas untuk sore yang mendung.",
       "image": "images/wedang-jahe.svg",
+      "imageType": "cutout",
+      "tint": {
+        "light": "#F3DDA6",
+        "dark": "#3A2F18"
+      },
+      "hot": true,
       "price": 14000,
       "optionGroups": [
         {
@@ -747,6 +807,11 @@
       "shortDescription": "Pisang kepok goreng renyah, empat potong.",
       "longDescription": "Pisang kepok matang digoreng dengan tepung renyah sampai keemasan. Renyah di luar, lembut di dalam. Pilih taburan kesukaanmu.",
       "image": "images/pisang-goreng.svg",
+      "imageType": "cutout",
+      "tint": {
+        "light": "#F5DEA8",
+        "dark": "#3B3019"
+      },
       "price": 15000,
       "promo": {
         "price": 12500
@@ -788,6 +853,11 @@
       "shortDescription": "Roti tebal dibakar dengan mentega.",
       "longDescription": "Roti tawar tebal dibakar di atas arang dengan mentega sampai renyah di pinggir, lalu diisi sesuai pilihanmu.",
       "image": "images/roti-bakar.svg",
+      "imageType": "cutout",
+      "tint": {
+        "light": "#F0D3AE",
+        "dark": "#3A2B1D"
+      },
       "price": 18000,
       "optionGroups": [
         {
@@ -832,6 +902,11 @@
       "shortDescription": "Singkong merekah, gurih bawang putih.",
       "longDescription": "Singkong direbus dengan bawang putih dan garam, lalu digoreng sampai merekah. Gurih, empuk, dan renyah di luar.",
       "image": "images/singkong-goreng.svg",
+      "imageType": "cutout",
+      "tint": {
+        "light": "#EFE0B8",
+        "dark": "#34301F"
+      },
       "price": 14000,
       "optionGroups": [
         {
@@ -865,6 +940,11 @@
       "shortDescription": "Kentang goreng renyah dengan bumbu.",
       "longDescription": "Kentang potong tebal digoreng dua kali supaya renyah, lalu diberi bumbu pilihan.",
       "image": "images/kentang-goreng.svg",
+      "imageType": "cutout",
+      "tint": {
+        "light": "#F6E2A4",
+        "dark": "#3B3317"
+      },
       "price": 20000,
       "optionGroups": [
         {

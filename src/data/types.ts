@@ -24,8 +24,17 @@ export type Product = {
   longDescription: string
   /** Path relative to /public, e.g. "images/es-kopi-susu.webp". */
   image: string
-  /** Optional smaller image for grid/recommendation cards (~600x600). Falls back to `image`. */
+  /** Optional smaller image for rail/grid/recommendation cards (~600x600). Falls back to `image`. */
   thumb?: string
+  /**
+   * "cutout" = transparent background (WebP/PNG cut-out), shown over the tint circle.
+   * "photo"  = normal square photo, shown rounded with a soft shadow. Default: "photo".
+   */
+  imageType?: 'cutout' | 'photo'
+  /** Backdrop circle colour behind the product, per theme. */
+  tint?: { light: string; dark: string }
+  /** Served hot: the hero shows a gentle steam effect. */
+  hot?: boolean
   /** Base price in rupiah. */
   price: number
   promo?: { price: number }
