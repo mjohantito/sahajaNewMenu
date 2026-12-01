@@ -56,8 +56,7 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-gap: var(--s-2) 0.75rem;
-  gap: var(--s-2) 0.75rem;
+  grid-gap: var(--s-2) 0.75rem; /* grid-gap: Chrome 57+ (grid only, never flexbox gap) */
 }
 
 .search {

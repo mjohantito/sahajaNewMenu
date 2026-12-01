@@ -1,0 +1,123 @@
+/* ---------- Hero carousel ----------
+ * Native horizontal scrolling with CSS scroll-snap (Chrome 69+). Each slide is 86% wide,
+ * so the start of the next slide (its image) peeks in from the right edge.
+ */
+.hero {
+  --slide-w: 86%;
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  margin-right: calc(var(--s-3) * -1); /* let the peek touch the screen edge */
+  overflow: hidden;
+}
+
+.hero__track {
+  position: relative; /* offsetParent for slide positions */
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+}
+
+.hero__slide {
+  flex: 0 0 var(--slide-w);
+  width: var(--slide-w);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  scroll-snap-align: start;
+  scroll-snap-stop: always; /* one product per swipe, even on a fast flick */
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3);
+}
+/* The peeking (non-current) slides are tappable: pressed state on the visible image. */
+.hero__slide:not(.is-current) {
+  cursor: pointer;
+}
+.hero__slide:not(.is-current) .hero__img {
+  transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+}
+.hero__slide:not(.is-current):active .hero__img {
+  transform: scale(0.97);
+  opacity: 0.85;
+}
+
+.hero__spacer {
+  flex: 0 0 calc(100% - var(--slide-w));
+  width: calc(100% - var(--slide-w));
+}
+
+.hero__img {
+  --hero-size: min(calc(var(--app-h, 100vh) - var(--sheet-h) - var(--topbar-h) - 5.5rem), 30vw);
+  flex: 0 0 auto;
+  position: relative;
+  width: var(--hero-size);
+  height: var(--hero-size);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--image-bg);
+  box-shadow: var(--shadow-lift);
+}
+.hero__img > img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hero__badge {
+  top: var(--s-2);
+  left: var(--s-2);
+  font-size: 0.8125rem;
+  padding: 4px 12px;
+}
+
+.hero__info {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.hero__name {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 3rem;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+.hero__desc {
+  margin-top: var(--s-1);
+  font-size: 1rem;
+  color: var(--muted);
+  max-width: 28em;
+}
+.hero__price {
+  display: block;
+  margin-top: var(--s-3);
+  font-size: 2.25rem;
+  line-height: 1;
+}
+
+/* ---------- Animated price (fade/slide on change) ---------- */
+.price-anim {
+  display: inline-block;
+  transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+}
+.price-anim.hero__price {
+  display: block;
+}
+.price-anim.is-out {
+  opacity: 0;
+  transform: translate3d(0, -0.2em, 0);
+}
+.price-anim.is-pre {
+  opacity: 0;
+  transform: translate3d(0, 0.25em, 0);
+  transition: none;
+}

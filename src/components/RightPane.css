@@ -39,78 +39,6 @@
   letter-spacing: 0;
 }
 
-/* ---------- Hero carousel ---------- */
-.hero {
-  flex: 1 1 auto;
-  min-height: 0;
-  position: relative;
-  margin-right: calc(var(--s-3) * -1); /* let the peek touch the screen edge */
-  overflow: hidden;
-}
-.hero__track {
-  display: flex;
-  height: 100%;
-  overflow: hidden; /* phase 3: becomes a horizontal snap scroller (.scroll-x) */
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior-x: contain;
-}
-.hero__slide {
-  flex: 0 0 86%; /* the remaining ~14% shows the next product's image */
-  width: 86%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  scroll-snap-align: start;
-  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3);
-}
-.hero__img {
-  --hero-size: min(calc(var(--app-h, 100vh) - var(--sheet-h) - var(--topbar-h) - 5.5rem), 30vw);
-  flex: 0 0 auto;
-  position: relative;
-  width: var(--hero-size);
-  height: var(--hero-size);
-  border-radius: var(--radius-card);
-  overflow: hidden;
-  background: var(--image-bg);
-  box-shadow: var(--shadow-lift);
-}
-.hero__img > img {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.hero__info {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding-left: var(--s-4);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-.hero__name {
-  font-family: var(--font-serif);
-  font-weight: 700;
-  font-size: 3rem;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
-}
-.hero__desc {
-  margin-top: var(--s-1);
-  font-size: 1rem;
-  color: var(--muted);
-  max-width: 28em;
-}
-.hero__price {
-  display: block;
-  margin-top: var(--s-3);
-  font-size: 2.25rem;
-  line-height: 1;
-}
-
 /* ---------- Bottom sheet (fixed, not draggable) ---------- */
 .sheet {
   flex: 0 0 var(--sheet-h);
@@ -161,6 +89,7 @@
 .chip {
   display: inline-flex;
   align-items: center;
+  position: relative;
   min-height: var(--control-h);
   padding: 0 var(--s-2);
   margin: 0 var(--s-1) var(--s-1) 0;
@@ -175,6 +104,33 @@
   font-size: 0.8125rem;
   font-weight: 600;
   opacity: 0.75;
+}
+/* Multi-select chips show a small check circle, so they read differently from single-select. */
+.chip__check {
+  position: relative;
+  flex: 0 0 auto;
+  width: 1.125em;
+  height: 1.125em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  opacity: 0.55;
+}
+.chip.is-active .chip__check {
+  opacity: 1;
+  background: var(--on-primary);
+  border-color: var(--on-primary);
+}
+.chip.is-active .chip__check::after {
+  content: '';
+  position: absolute;
+  left: 30%;
+  top: 12%;
+  width: 30%;
+  height: 55%;
+  border: solid var(--primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 .chip.is-active {
   background: var(--primary);
@@ -225,4 +181,16 @@
 .rec .card__name {
   min-height: 0;
   margin-top: 0;
+}
+
+/* Product change: sheet content and recommendations fade/slide in (transform + opacity). */
+.sheet__content,
+.recs__list {
+  transition: transform var(--t-med) var(--ease), opacity var(--t-med) var(--ease);
+}
+.sheet__content.is-pre,
+.recs__list.is-pre {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  transition: none;
 }

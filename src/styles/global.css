@@ -123,6 +123,8 @@ p {
 :focus {
   outline: none;
 }
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- progressive enhancement:
+   Chrome < 86 drops this rule; touch kiosk has no keyboard focus ring then, which is fine. */
 :focus-visible {
   outline: 3px solid var(--outline-selected);
   outline-offset: 2px;

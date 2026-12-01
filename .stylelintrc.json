@@ -1,0 +1,31 @@
+{
+  "plugins": ["stylelint-no-unsupported-browser-features"],
+  "rules": {
+    "plugin/no-unsupported-browser-features": [
+      true,
+      {
+        "severity": "error",
+        "ignore": ["css-overflow", "css-scrollbar"],
+        "ignorePartialSupport": false
+      }
+    ],
+    "property-disallowed-list": [
+      ["inset", "aspect-ratio", "container", "container-type", "container-name", "gap", "row-gap", "column-gap", "translate", "scale", "rotate", "content-visibility", "accent-color"],
+      { "message": "Not available in the Chrome 80 baseline (see CLAUDE.md). Flexbox gap needs Chrome 84; for grid, use grid-gap plus a disable comment." }
+    ],
+    "declaration-property-value-disallowed-list": [
+      {
+        "overflow": ["/clip/", "/^\\S+\\s+\\S+$/"],
+        "overflow-x": ["/clip/"],
+        "overflow-y": ["/clip/"],
+        "display": ["/^contents$/"]
+      },
+      { "message": "overflow: clip / two-value overflow / display: contents are not reliable in Chrome 80." }
+    ],
+    "unit-disallowed-list": [["dvh", "svh", "lvh", "dvw", "svw", "lvw", "cqw", "cqh", "cqi", "cqb"], { "message": "Use the --app-h variable or vh/vw (Chrome 80 baseline)." }],
+    "selector-pseudo-class-disallowed-list": [["has", "is", "where"], { "message": "Not in Chrome 80 (:is/:where need 88, :has 105)." }],
+    "selector-disallowed-list": [["/&/"], { "message": "No CSS nesting (Chrome 112+)." }],
+    "at-rule-disallowed-list": [["container", "layer", "property", "scope"], { "message": "Not in the Chrome 80 baseline." }],
+    "function-disallowed-list": [["color-mix", "light-dark", "round", "mod", "rem"], { "message": "Not in the Chrome 80 baseline." }]
+  }
+}

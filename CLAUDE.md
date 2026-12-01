@@ -61,11 +61,15 @@ Work in phases and **stop after each one** for the user to review on the tablet:
 
 1. Scaffold, tokens, fonts, theme toggle, two-pane shell with static placeholders. (done)
 2. Data model, category pills, grid, selection, search, on-screen keyboard fix. (done)
-3. Hero carousel, bottom sheet, option price preview, recommendations.
+3. Hero carousel, bottom sheet, option price preview, recommendations. (done)
 4. Deals view, idle reset (2 min), dark mode polish, debug overlay (long-press brand 3 s), empty states.
 5. Offline packaging: PWA build first, then the Capacitor Android wrapper as fallback.
 
-At the end of each phase: `npm run build` must pass, run the dev server, run
+**Testing caveat:** the user currently tests on an **iPad Air 5 (modern Safari)**, not the
+MatePad. Old-engine behaviour is unverified, so keep the baseline strictly and include an
+**"Old-browser risks" list** (feature → fallback) in every phase report.
+
+At the end of each phase: `npm run build` must pass (it runs the compat check), run the dev server, run
 `node scripts/screenshot.mjs` (1280x800, 1920x1200, 1024x640, light + dark, using the local
 Chrome via playwright-core) and check the screenshots, make **one git commit** for the phase,
 then tell the user what to test on the tablet.
@@ -73,7 +77,14 @@ then tell the user what to test on the tablet.
 ## Commands
 
 - `npm run dev`: dev server (exposed on the LAN so the tablet can open it)
-- `npm run build` / `npm run preview`: production build / serve it
+- `npm run build` / `npm run preview`: production build / serve it. The build runs
+  `scripts/check-compat.mjs` before (stylelint + `stylelint-no-unsupported-browser-features`,
+  and `eslint-plugin-compat` on Oxc-stripped TS/TSX) and `--dist` after (es-check: modern
+  bundle <= ES2018 / Chrome 64+, legacy <= ES2018). Baseline = `browserslist` in package.json (`chrome >= 80`).
+  `.stylelintrc.json` also bans what the plugin can't see (flexbox `gap`, `inset`, `dvh`,
+  `:has/:is/:where`, nesting, `@container`, `overflow: clip`). eslint-plugin-compat does NOT
+  know every DOM API (it misses e.g. `Element.replaceChildren`, Chrome 86): check MDN for new APIs.
+- `npm run check:compat`: the source part of the check on its own
 - `node scripts/screenshot.mjs [url] [outDir]`: headless screenshots (output is git-ignored)
 - `node scripts/scenarios.mjs [url] [outDir]`: interaction checks at 1280x800 (category, search,
   empty state, simulated on-screen keyboard). Extend it in each phase; all checks must PASS.
@@ -94,3 +105,11 @@ then tell the user what to test on the tablet.
   and only the search bar moves up via `transform` (`useKeyboardShift.ts`). A capture-phase
   scroll listener resets any container the browser scrolls, except `.scroll-y` / `.scroll-x`
   elements. Any new scroller MUST carry one of those classes.
+- **Hero carousel** (`HeroCarousel.tsx`): native scroll + CSS scroll-snap (`scroll-snap-stop:
+  always`), no JS animation. Carousel -> selection only after scrolling settles (120 ms, no
+  `scrollend`: Chrome 114) and no finger is down; selection -> carousel via a programmatic
+  `target` that blocks stale settles. Finger-lift is detected on `document` from remaining
+  touches. The sync is covered by `scripts/scenarios.mjs` (CDP touch swipes, fast flicks,
+  grid taps mid-swipe); keep those checks passing.
+- Options (`useOptions.ts`): price preview only, reset on product change; hero price =
+  base (promo price if any) + deltas, animated by `AnimatedPrice` (transform/opacity).
