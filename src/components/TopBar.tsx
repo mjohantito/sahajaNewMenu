@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLongPress } from '../hooks/useLongPress.ts'
 import { menu } from '../data/menu.ts'
 import type { Theme } from '../hooks/useTheme.ts'
 import type { MenuState } from '../state/useMenuState.ts'
@@ -10,6 +11,10 @@ type Props = {
   theme: Theme
   onToggleTheme: () => void
   onOpenAll: () => void
+  /** Changes on idle reset: close the search field. */
+  resetKey: number
+  /** Long-press (3 s) on the brand: hidden debug overlay. */
+  onBrandLongPress: () => void
 }
 
 const blurInput = () => {
@@ -17,13 +22,21 @@ const blurInput = () => {
   if (a && a.tagName === 'INPUT') a.blur()
 }
 
-export default function TopBar({ m, theme, onToggleTheme, onOpenAll }: Props) {
+export default function TopBar({ m, theme, onToggleTheme, onOpenAll, resetKey, onBrandLongPress }: Props) {
   const isDark = theme === 'dark'
   const inputRef = useRef<HTMLInputElement>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   // The field stays open while it holds a query (e.g. after the keyboard closes).
   const open = searchOpen || m.isSearching
   const dealsActive = !m.isSearching && m.view.kind === 'deals'
+  const brandPress = useLongPress(onBrandLongPress, 3000)
+
+  useEffect(() => {
+    if (resetKey) {
+      setSearchOpen(false)
+      blurInput()
+    }
+  }, [resetKey])
 
   const openSearch = () => {
     setSearchOpen(true)
@@ -38,7 +51,9 @@ export default function TopBar({ m, theme, onToggleTheme, onOpenAll }: Props) {
 
   return (
     <header className="topbar">
-      <h1 className="brand">Kedai Bersahaja</h1>
+      <h1 className="brand" {...brandPress}>
+        Kedai Bersahaja
+      </h1>
 
       <div className={`topbar__mid${open ? ' is-searching' : ''}`}>
         <div className="pills" role="tablist" aria-label="Kategori" aria-hidden={open}>
@@ -127,15 +142,17 @@ export default function TopBar({ m, theme, onToggleTheme, onOpenAll }: Props) {
           <SparkleIcon className="deals__icon" />
           <span>DEALS</span>
         </button>
+        {/* Two-icon switch: the knob sits behind the active mode. Icon-only at every width. */}
         <button
-          className="icon-btn icon-btn--theme pressable"
+          className={`theme-switch pressable${isDark ? ' is-dark' : ''}`}
           type="button"
           onClick={onToggleTheme}
           aria-pressed={isDark}
-          aria-label={isDark ? 'Mode terang' : 'Mode gelap'}
+          aria-label={isDark ? 'Mode gelap aktif. Ganti ke mode terang' : 'Mode terang aktif. Ganti ke mode gelap'}
         >
-          {isDark ? <SunIcon /> : <MoonIcon />}
-          <span className="icon-btn__label icon-btn__label--wide">{isDark ? 'Mode terang' : 'Mode gelap'}</span>
+          <span className="theme-switch__knob" aria-hidden="true" />
+          <SunIcon className="theme-switch__icon theme-switch__icon--sun" />
+          <MoonIcon className="theme-switch__icon theme-switch__icon--moon" />
         </button>
       </div>
     </header>

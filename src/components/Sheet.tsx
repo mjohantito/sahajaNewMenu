@@ -31,7 +31,7 @@ function useEnter(key: string | null) {
 }
 
 /** Fixed bottom sheet (not draggable): description + price-preview options, recommendations. */
-export default function Sheet({ m, options }: { m: MenuState; options: OptionsState }) {
+export default function Sheet({ m, options, resetKey }: { m: MenuState; options: OptionsState; resetKey: number }) {
   const p = m.selected
   const pid = p ? p.id : null
   const recs = p ? (p.recommendationIds.map(getProduct).filter(Boolean) as Product[]).slice(0, 4) : []
@@ -39,21 +39,36 @@ export default function Sheet({ m, options }: { m: MenuState; options: OptionsSt
   const recsRef = useRef<HTMLDivElement>(null)
   const enter = useEnter(pid)
 
+  // Bottom fade = "there is more below"; hidden once scrolled to the end (or nothing to scroll).
+  const [atEnd, setAtEnd] = useState(false)
+  const checkEnd = () => {
+    const el = mainRef.current
+    if (!el) return
+    const end = el.scrollTop + el.clientHeight >= el.scrollHeight - 4
+    setAtEnd((prev) => (prev === end ? prev : end))
+  }
+
+  // New product or idle reset -> back to the top.
   useEffect(() => {
     if (mainRef.current) mainRef.current.scrollTop = 0
     if (recsRef.current) recsRef.current.scrollLeft = 0
-  }, [pid])
+    checkEnd()
+  }, [pid, resetKey])
+  // Options can change the content height (no layout shift, but re-check the fade).
+  useEffect(checkEnd)
 
   return (
     <section className="sheet" aria-label="Detail produk">
-      <div className="sheet__main scroll-y" ref={mainRef}>
-        {p && (
-          <div className={`sheet__content${enter}`}>
-            <p className="sheet__long">{p.longDescription}</p>
-            <OptionGroups product={p} options={options} />
-          </div>
-        )}
-        <p className="sheet__note">Ini hanya menu. Silakan pesan langsung ke kasir.</p>
+      <div className={`sheet__mainwrap${atEnd ? ' is-at-end' : ''}`}>
+        <div className="sheet__main scroll-y" ref={mainRef} onScroll={checkEnd}>
+          {p && (
+            <div className={`sheet__content${enter}`}>
+              <p className="sheet__long">{p.longDescription}</p>
+              <OptionGroups product={p} options={options} />
+            </div>
+          )}
+          <p className="sheet__note">Ini hanya menu. Silakan pesan langsung ke kasir.</p>
+        </div>
       </div>
       <aside className="sheet__recs" aria-labelledby="recs-title">
         <h3 className="recs__title" id="recs-title">

@@ -13,11 +13,17 @@ html {
   /* Fluid root: 16px at 1280x800, scales with the smaller of width/height. */
   font-size: 16px;
   font-size: clamp(13px, min(1.25vw, 2vh), 24px);
-  /* Prefer the stable app height over vh: vh shrinks when the on-screen keyboard opens
-     on older engines, which would rescale the whole UI. --app-h is set in kiosk.ts. */
-  font-size: clamp(13px, min(1.25vw, calc(var(--app-h, 100vh) * 0.02)), 24px);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+
+/* Prefer the stable app height over vh: vh shrinks when the on-screen keyboard opens on
+   older engines, which would rescale the whole UI. --app-h is set in kiosk.ts. Behind
+   @supports because a var() inside clamp() can't fall back to the line above. */
+@supports (font-size: clamp(1px, 2px, 3px)) {
+  html {
+    font-size: clamp(13px, min(1.25vw, calc(var(--app-h, 100vh) * 0.02)), 24px);
+  }
 }
 
 html,

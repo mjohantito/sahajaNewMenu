@@ -68,7 +68,7 @@
 
   /* Touch: never below 44 CSS px */
   --touch: 44px;
-  --control-h: max(44px, 2.75rem); /* pills, chips, buttons: scale up, never below 44 */
+  --control-h: 44px; /* pills, chips, buttons; scaled up below where max() exists */
 
   /* Motion: only transform + opacity are animated */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -78,4 +78,10 @@
 
   /* Layout */
   --left-pane-w: 28%;
+}
+
+@supports (width: max(1px, 2px)) {
+  :root {
+    --control-h: max(44px, 2.75rem); /* scale with the root size, never below 44 */
+  }
 }

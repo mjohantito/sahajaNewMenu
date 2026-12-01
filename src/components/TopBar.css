@@ -150,17 +150,45 @@
   font-weight: 600;
   white-space: nowrap;
 }
-/* The theme toggle shows its label only when there is room. */
-.icon-btn__label--wide {
-  display: none;
+/* Theme switch: sun | moon, a knob slides (transform) behind the active one. */
+.theme-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: calc(var(--control-h) * 2 - 4px);
+  height: var(--control-h);
+  padding: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--muted);
 }
-@media (min-width: 1360px) {
-  .icon-btn--theme {
-    padding: 0 var(--s-2) 0 0.875rem;
-  }
-  .icon-btn__label--wide {
-    display: inline;
-  }
+.theme-switch__knob {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc(var(--control-h) - 8px);
+  height: calc(var(--control-h) - 8px);
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: var(--shadow-soft);
+  transition: transform var(--t-med) var(--ease);
+}
+.theme-switch.is-dark .theme-switch__knob {
+  transform: translate3d(calc(var(--control-h) - 4px), 0, 0);
+}
+.theme-switch__icon {
+  position: relative; /* above the knob */
+  flex: 0 0 auto;
+  width: calc(var(--control-h) - 2px);
+  font-size: 1.25rem;
+  transition: opacity var(--t-med) var(--ease);
+}
+.theme-switch__icon--sun,
+.theme-switch.is-dark .theme-switch__icon--moon {
+  color: var(--on-primary);
+}
+.theme-switch.is-dark .theme-switch__icon--sun {
+  color: var(--muted);
 }
 
 .deals {

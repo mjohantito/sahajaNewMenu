@@ -12,7 +12,7 @@ const blurInput = () => {
 }
 
 /** Slim vertical thumbnail rail: current category, deals or search results. */
-export default function Rail({ m }: { m: MenuState }) {
+export default function Rail({ m, resetKey }: { m: MenuState; resetKey: number }) {
   const { list, selectedId, isSearching, query } = m
   const ref = useRef<HTMLDivElement>(null)
 
@@ -29,6 +29,11 @@ export default function Rail({ m }: { m: MenuState }) {
     const item = selectedId ? (el.querySelector(`[data-id="${selectedId}"]`) as HTMLElement | null) : null
     if (item) ensureVisible(el, item, 'y', 12)
   }, [listKey, selectedId])
+
+  // Idle reset: back to the top even when the list itself did not change.
+  useEffect(() => {
+    if (resetKey && ref.current) ref.current.scrollTop = 0
+  }, [resetKey])
 
   return (
     <nav className="rail scroll-y" ref={ref} aria-label="Daftar produk">

@@ -11,10 +11,35 @@
   z-index: 1;
 }
 
+.sheet__mainwrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+}
 .sheet__main {
   flex: 1 1 auto;
   min-width: 0;
-  padding: var(--s-3) var(--s-3) var(--s-2) var(--s-4);
+  /* extra bottom padding so the last chips can scroll clear of the fade */
+  padding: var(--s-3) var(--s-3) var(--s-5) var(--s-4);
+}
+/* Soft bottom fade: signals more content (Gula, Add-ons...) below. Opacity only. */
+.sheet__mainwrap::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--s-6);
+  background: linear-gradient(rgba(243, 237, 200, 0), var(--surface));
+  pointer-events: none;
+  transition: opacity var(--t-med) var(--ease);
+}
+[data-theme='dark'] .sheet__mainwrap::after {
+  background: linear-gradient(rgba(23, 37, 30, 0), var(--surface));
+}
+.sheet__mainwrap.is-at-end::after {
+  opacity: 0;
 }
 .sheet__long {
   font-size: 0.9375rem;

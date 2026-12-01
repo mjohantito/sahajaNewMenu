@@ -3,23 +3,38 @@
  * because container queries are not available on the Chrome 80 baseline.
  *   --s     hero image box: ~60% of the stage height (capped by width)
  *   --slot  distance between slide centres (neighbours sit one slot away)
+ * Motion: transform + opacity only, CSS transitions (float/steam: CSS keyframes on
+ * transform/opacity). No scroll-linked effects.
  */
 .stage {
   /* Fallback without min() (Chrome < 79): a var holding an unsupported function would be
      invalid at use time and collapse the image, so min() is only used behind @supports. */
   --s: calc(var(--stage-h) * 0.6);
   --slot: 40%;
+  --t-slide: 380ms;
+  --ease-out: cubic-bezier(0.22, 0.8, 0.3, 1);
   flex: 1 1 auto;
   min-height: 0;
   position: relative;
   overflow: hidden;
-  touch-action: pan-y; /* horizontal swipes are handled in JS (step 3b) */
+  touch-action: pan-y; /* horizontal swipes belong to the carousel; vertical stays native */
+  -webkit-user-select: none;
+  user-select: none;
 }
-
 @supports (width: min(1px, 2px)) {
   .stage {
     --s: min(calc(var(--stage-h) * 0.6), 34vw);
   }
+}
+
+/* Drag-follow wrapper: moved inline while dragging, springs back with this transition. */
+.stage__track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transition: transform var(--t-slide) var(--ease-out);
 }
 
 .slide {
@@ -34,10 +49,28 @@
   align-items: center;
   justify-content: center;
   padding: var(--s-1) 0 var(--s-2);
+  z-index: 1;
+  transition: transform var(--t-slide) var(--ease-out), opacity 300ms var(--ease);
 }
-.slide.is-far {
-  opacity: 0;
+.slide.is-center {
+  z-index: 3;
+}
+.slide.is-side {
+  z-index: 2;
+  cursor: pointer;
+}
+.slide.is-leaving {
+  z-index: 1;
   pointer-events: none;
+}
+.slide.is-hidden {
+  opacity: 0;
+}
+.slide.no-trans,
+.slide.no-trans .slide__visual,
+.slide.no-trans .slide__float,
+.slide.no-trans .slide__text {
+  transition: none;
 }
 
 .slide__visual {
@@ -45,32 +78,69 @@
   flex: 0 0 auto;
   width: var(--s);
   height: var(--s);
+  transition: transform var(--t-slide) var(--ease-out);
 }
-.slide.is-near .slide__visual,
-.slide.is-far .slide__visual {
+.slide.is-side .slide__visual {
   transform: scale(0.6);
+}
+.slide.is-side:active .slide__visual {
+  transform: scale(0.56); /* pressed state for the tappable neighbours */
+}
+
+/* Faded neighbours: only the image fades; the contact shadow stays, so pale products
+   remain visible on the light background. */
+.slide__float {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity var(--t-slide) var(--ease-out);
+}
+.slide.is-side .slide__float {
   opacity: 0.5;
 }
-.slide.is-near .slide__badge,
-.slide.is-far .slide__badge {
-  opacity: 0;
+.slide__shadow {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: -2%;
+  height: 12%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(60, 45, 10, 0.22) 0%, rgba(60, 45, 10, 0) 70%);
+  opacity: 0.6;
+  transition: opacity var(--t-slide) var(--ease-out);
 }
+.slide.is-side .slide__shadow {
+  opacity: 1;
+}
+[data-theme='dark'] .slide__shadow {
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0) 70%);
+}
+
 .slide__badge {
   top: 12%;
   left: 6%;
   font-size: 0.8125rem;
   padding: 4px 12px;
+  transition: opacity var(--t-slide) var(--ease-out);
+}
+.slide.is-side .slide__badge {
+  opacity: 0;
 }
 
+/* Text: fixed heights (1-line name, 2-line description, price) = no layout shift.
+   Product change: the text crossfades with a small rise. */
 .slide__text {
   flex: 0 0 auto;
   width: 100%;
   margin-top: var(--s-2);
   text-align: center;
+  transition: opacity 300ms var(--ease), transform var(--t-slide) var(--ease-out);
 }
-.slide.is-near .slide__text,
-.slide.is-far .slide__text {
+.slide.is-side .slide__text {
   opacity: 0;
+  transform: translate3d(0, 8px, 0);
 }
 .slide__name {
   font-family: var(--font-serif);
@@ -87,7 +157,7 @@
   max-width: 26em;
   font-size: 1rem;
   line-height: 1.4;
-  min-height: 2.8em; /* always 2 lines tall: no layout shift between products */
+  height: 2.8em; /* always 2 lines tall */
   color: var(--muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -98,6 +168,79 @@
   margin-top: var(--s-1);
   font-size: 2.25rem;
   line-height: 1.1;
+}
+
+/* ---------- Subtle life: float + steam (active slide only) ---------- */
+@keyframes kb-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+.slide.is-active.is-center .slide__float {
+  animation: kb-float 5s ease-in-out infinite;
+}
+
+.steam {
+  position: absolute;
+  top: 0;
+  left: 30%;
+  width: 34%;
+  height: 24%;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  color: rgba(90, 60, 30, 0.28);
+  pointer-events: none;
+}
+[data-theme='dark'] .steam {
+  color: rgba(255, 250, 221, 0.38);
+}
+@keyframes kb-steam {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 30%, 0) scale(0.9);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -40%, 0) scale(1.05);
+  }
+}
+.steam__wisp {
+  width: 18%;
+  height: 100%;
+  opacity: 0;
+  animation: kb-steam 3.6s ease-out infinite;
+}
+.steam__wisp:nth-child(2) {
+  animation-delay: 1.2s;
+}
+.steam__wisp:nth-child(3) {
+  animation-delay: 2.4s;
+}
+
+/* Paused while swiping and while the "Lihat semua" overlay is open. Selectors must out-rank
+   the `animation` shorthand above (which resets the play state). */
+.stage.is-dragging .slide.is-active.is-center .slide__float,
+.stage.is-dragging .steam .steam__wisp,
+.app.is-overlay-open .slide.is-active.is-center .slide__float,
+.app.is-overlay-open .steam .steam__wisp {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide.is-active.is-center .slide__float {
+    animation: none;
+  }
+  .steam {
+    display: none;
+  }
 }
 
 /* ---------- Animated price (fade/slide on change) ---------- */

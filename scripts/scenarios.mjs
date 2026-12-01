@@ -1,13 +1,15 @@
 // Interaction scenarios at 1280x800 (light theme), each checked and some saved as screenshots.
 // Usage: node scripts/scenarios.mjs [url] [outDir]
 // Layout "Concept A + carousel": top bar, rail, stage (hero), sheet, "Lihat semua" overlay.
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
 const url = process.argv[2] || 'http://localhost:5173/'
 const outDir = process.argv[3] || 'screenshots'
 mkdirSync(outDir, { recursive: true })
 
+const MENU = JSON.parse(readFileSync(new URL('../src/data/menu.json', import.meta.url), 'utf8'))
+const byName = (name) => MENU.products.find((p) => p.name === name)
 const W = 1280
 const H = 800
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -17,11 +19,11 @@ const check = (ok, msg) => {
   if (!ok) problems.push(msg)
 }
 
-async function open() {
+async function open(path = '') {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1.5, hasTouch: true })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
-  await page.goto(url, { waitUntil: 'networkidle' })
+  await page.goto(url + path, { waitUntil: 'networkidle' })
   await page.evaluate(() => document.fonts.ready)
   return { ctx, page }
 }
@@ -200,6 +202,218 @@ const inSync = (s, name) => s.stage === name && s.rail === name && s.railVisible
   const active = await texts(page, '.chip.is-active')
   check(inSync(s, 'Roti Bakar') && (await text(page, '.pill.is-active')) === 'Snack', 'recommendation -> Roti Bakar in Snack, rail in sync')
   check(active.join() === 'Cokelat' && (await heroPrice(page)) === '18rb', `new product -> options reset (${active.join()}), ${await heroPrice(page)}`)
+  await ctx.close()
+}
+
+// ---------- Step 3b: carousel gestures ----------
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+/** Real touch events via CDP (Chrome turns them into pointer events too). */
+async function swipe(cdp, { x = 900, y = 330, dx = -300, steps = 8, stepMs = 16, hold = 0 }) {
+  const pt = (px) => [{ x: px, y, id: 1 }]
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(x) })
+  for (let i = 1; i <= steps; i++) {
+    await wait(stepMs)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(x + (dx * i) / steps) })
+  }
+  if (hold) await wait(hold)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+}
+/** Full state: stage, rail, sheet must name the same product; carousel must be settled. */
+async function full(page) {
+  const s = await sync(page)
+  const sheet = await text(page, '.sheet__long')
+  const dom = await page.evaluate(() => ({
+    slides: document.querySelectorAll('.slide').length,
+    leaving: document.querySelectorAll('.slide.is-leaving').length,
+    track: document.querySelector('.stage__track').style.transform,
+  }))
+  const p = byName(s.stage)
+  return { ...s, sheetOk: !!p && sheet === p.longDescription, ...dom }
+}
+const settledIn = (f, name) => inSync(f, name) && f.sheetOk && f.slides === 3 && f.leaving === 0 && !f.track
+
+// 8. Swipes, loop, threshold, velocity
+{
+  const { ctx, page } = await open()
+  const cdp = await ctx.newCDPSession(page)
+  await swipe(cdp, { dx: -320 })
+  await wait(600)
+  let f = await full(page)
+  check(settledIn(f, 'Americano'), `swipe left -> Americano everywhere, 3 slides (${JSON.stringify(f)})`)
+  await swipe(cdp, { dx: 320 })
+  await swipe(cdp, { dx: 320 })
+  await wait(600)
+  f = await full(page)
+  check(settledIn(f, 'Kopi V60'), `swipe right past the first -> loops to Kopi V60 (${f.stage})`)
+  await swipe(cdp, { dx: -40, steps: 8, stepMs: 40 }) // short and slow
+  await wait(600)
+  f = await full(page)
+  check(settledIn(f, 'Kopi V60'), `short slow drag -> no change, springs back (${f.stage}, track "${f.track}")`)
+  await swipe(cdp, { dx: -70, steps: 3, stepMs: 10 }) // short but fast flick
+  await wait(600)
+  f = await full(page)
+  check(settledIn(f, 'Es Kopi Susu'), `short fast flick -> next (loops to ${f.stage})`)
+  await ctx.close()
+}
+
+// 9. Ghost click after a drag + neighbour taps
+{
+  const { ctx, page } = await open()
+  const cdp = await ctx.newCDPSession(page)
+  const sideBoxes = async () => {
+    const els = await page.$$('.slide.is-side:not(.is-leaving) .slide__visual')
+    const boxes = await Promise.all(els.map((e) => e.evaluate((v) => v.getBoundingClientRect().toJSON())))
+    return boxes.sort((a, b) => a.x - b.x)
+  }
+  const [left] = await sideBoxes()
+  // Swipe LEFT starting on the LEFT neighbour (Kopi V60): must go next, not select that neighbour.
+  await swipe(cdp, { x: left.x + left.width / 2, y: left.y + left.height / 2, dx: -300 })
+  await wait(700)
+  let f = await full(page)
+  check(settledIn(f, 'Americano'), `swipe starting on a neighbour -> next only, no ghost click (${f.stage})`)
+  const right = (await sideBoxes())[1]
+  await page.touchscreen.tap(right.x + right.width / 2, right.y + right.height / 2)
+  await wait(700)
+  f = await full(page)
+  check(settledIn(f, 'Kopi Tubruk'), `tap right neighbour -> Kopi Tubruk (${f.stage})`)
+  await ctx.close()
+}
+
+// 10. Fast repeated swipes never desync (explicit requirement)
+{
+  const { ctx, page } = await open()
+  const cdp = await ctx.newCDPSession(page)
+  const kopi = MENU.products.filter((p) => p.categoryId === 'kopi').map((p) => p.name)
+  for (let i = 0; i < 9; i++) await swipe(cdp, { dx: -260, steps: 4, stepMs: 8 })
+  await wait(800)
+  let f = await full(page)
+  check(settledIn(f, kopi[9 % kopi.length]), `9 fast swipes -> ${kopi[9 % kopi.length]}; stage/rail/sheet agree, 3 slides (${JSON.stringify(f)})`)
+  // Alternating directions, no waiting: 3 left, 4 right -> net -1
+  for (const dx of [-260, -260, 260, -260, 260, 260, 260]) await swipe(cdp, { dx, steps: 3, stepMs: 8 })
+  await wait(800)
+  f = await full(page)
+  const expect = kopi[(9 - 1 + kopi.length) % kopi.length]
+  check(settledIn(f, expect), `7 alternating fast swipes -> ${expect} (${f.stage})`)
+  // Swipes mixed with rail taps and a pill change
+  await swipe(cdp, { dx: -260, steps: 3, stepMs: 8 })
+  await railTap(page, 'Kopi Tubruk')
+  await swipe(cdp, { dx: -260, steps: 3, stepMs: 8 })
+  await swipe(cdp, { dx: -260, steps: 3, stepMs: 8 })
+  await wait(800)
+  f = await full(page)
+  check(settledIn(f, 'Es Kopi Gula Aren'), `swipe, rail tap, 2 swipes -> Es Kopi Gula Aren (${f.stage})`)
+  await page.tap('.pill:nth-child(3)')
+  await swipe(cdp, { dx: 260, steps: 3, stepMs: 8 })
+  await wait(800)
+  f = await full(page)
+  check(settledIn(f, 'Kentang Goreng'), `pill Snack then swipe right -> loops to Kentang Goreng (${f.stage})`)
+  await ctx.close()
+}
+
+// 11. Far jump crossfades (no slide-through); steam; pauses
+{
+  const { ctx, page } = await open()
+  const cdp = await ctx.newCDPSession(page)
+  // Record every transform each slide element gets during a transition (fresh log each call).
+  const recordSlides = () =>
+    page.evaluate(() => {
+    if (window.__slideObs) window.__slideObs.disconnect()
+    const log = (window.__slideLog = [])
+    const seen = new WeakMap()
+    const rec = (el) => {
+      if (!el.classList || !el.classList.contains('slide')) return
+      if (!seen.has(el)) seen.set(el, log.push({ fadeIn: false, tfs: [] }) - 1)
+      const entry = log[seen.get(el)]
+      entry.tfs.push(el.style.transform)
+      if (el.classList.contains('is-fade-in')) entry.fadeIn = true
+    }
+    document.querySelectorAll('.slide').forEach(rec)
+    window.__slideObs = new MutationObserver((ms) =>
+      ms.forEach((m) => (m.type === 'childList' ? m.addedNodes.forEach(rec) : rec(m.target))),
+    )
+    window.__slideObs.observe(document.querySelector('.stage__track'), { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] })
+  })
+  await recordSlides()
+  await railTap(page, 'Cappuccino') // index 0 -> 3: a far jump (0 -> 5 would be "previous", it loops)
+  await wait(700)
+  const log = await page.evaluate(() => window.__slideLog)
+  const off = (tf) => {
+    const m = /translate3d\((-?\d+)%/.exec(tf)
+    return m ? parseInt(m[1], 10) / 100 : 0
+  }
+  const moved = log.filter((e) => new Set(e.tfs.map(off)).size > 1)
+  const fadedIn = log.filter((e) => e.fadeIn).length
+  check(fadedIn === 3 && moved.length === 0, `rail jump -> crossfade: 3 new slides faded in place, no slide moved (${fadedIn} faded, ${moved.length} moved)`)
+  // and a loop step DOES slide: Cappuccino -> Kopi Tubruk is "previous"
+  await recordSlides()
+  await railTap(page, 'Kopi Tubruk')
+  await wait(700)
+  const log2 = await page.evaluate(() => window.__slideLog)
+  check(log2.some((e) => new Set(e.tfs.map(off)).size > 1), 'neighbour change (rail, +-1) slides instead of fading')
+  await railTap(page, 'Kopi V60')
+  await wait(700)
+  check(!(await page.$('.slide.is-active .steam')), 'no steam on Kopi V60 (iced)')
+  await railTap(page, 'Americano')
+  await wait(700)
+  check(!!(await page.$('.slide.is-active .steam')), 'steam on Americano (hot)')
+  const playState = () => page.$eval('.slide.is-active .slide__float', (e) => getComputedStyle(e).animationPlayState)
+  check((await playState()) === 'running', 'float runs on the active product')
+  const pending = swipe(cdp, { dx: -30, steps: 6, stepMs: 30, hold: 300 })
+  await wait(200)
+  const during = await playState()
+  await pending
+  check(during === 'paused', `float paused while dragging (${during})`)
+  await wait(500)
+  await page.tap('.icon-btn--label')
+  await wait(300)
+  check((await playState()) === 'paused', 'float paused while "Lihat semua" is open')
+  await page.tap('.overlay__head .icon-btn')
+  await wait(300)
+  check((await playState()) === 'running', 'float resumes after closing the overlay')
+  await ctx.close()
+}
+
+// 12. Rail names wrap, sheet fade, theme switch label
+{
+  const { ctx, page } = await open()
+  const h = await page.$$eval('.rail__name', (els) => els.map((e) => [e.textContent, e.getBoundingClientRect().height]))
+  const one = h.find((x) => x[0] === 'Americano')[1]
+  const two = h.find((x) => x[0] === 'Es Kopi Gula Aren')[1]
+  check(two > one * 1.6, `rail: "Es Kopi Gula Aren" wraps to 2 lines (${Math.round(two)} vs ${Math.round(one)}px)`)
+  check(!(await page.$eval('.sheet__mainwrap', (e) => e.classList.contains('is-at-end'))), 'sheet shows the bottom fade (more content)')
+  await page.$eval('.sheet__main', (e) => (e.scrollTop = e.scrollHeight))
+  await wait(300)
+  check(await page.$eval('.sheet__mainwrap', (e) => e.classList.contains('is-at-end')), 'fade hides when scrolled to the end')
+  const label = await page.$eval('.theme-switch', (e) => e.getAttribute('aria-label'))
+  const visibleText = await page.$eval('.theme-switch', (e) => e.innerText.trim())
+  check(!!label && !visibleText, `theme switch: aria-label "${label}", icon-only`)
+  await ctx.close()
+}
+
+// 13. Idle reset (?idle=2 -> 2 seconds)
+{
+  const { ctx, page } = await open('?idle=2')
+  await page.tap('.theme-switch')
+  await page.tap('.pill:nth-child(2)')
+  await railTap(page, 'Coklat Dingin')
+  await page.locator('.chip', { hasText: 'Besar' }).first().tap()
+  await page.$eval('.sheet__main', (e) => (e.scrollTop = 200))
+  await page.tap('.icon-btn[aria-label="Cari menu"]')
+  await page.keyboard.type('teh')
+  await wait(2800)
+  const f = await full(page)
+  const st = await page.evaluate(() => ({
+    query: document.querySelector('.search__input').value,
+    open: document.querySelector('.topbar__mid').classList.contains('is-searching'),
+    sheetTop: document.querySelector('.sheet__main').scrollTop,
+    theme: document.documentElement.getAttribute('data-theme'),
+    chips: Array.from(document.querySelectorAll('.chip.is-active')).map((e) => e.textContent.trim()).join(','),
+  }))
+  const pill = await text(page, '.pill.is-active')
+  check(
+    settledIn(f, 'Es Kopi Susu') && pill === 'Kopi' && !st.query && !st.open && st.sheetTop === 0 && st.chips === 'Kecil,Normal' && st.theme === 'dark',
+    `idle -> Kopi / Es Kopi Susu, search cleared, default options, sheet top, theme kept (${JSON.stringify(st)})`,
+  )
   await ctx.close()
 }
 

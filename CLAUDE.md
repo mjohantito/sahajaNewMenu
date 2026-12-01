@@ -61,18 +61,21 @@ selected pill = cream `#FFFADD` with dark text `#0F1A15`, accent `#E8728A`.
 └──────┴─────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Top bar** (`TopBar.tsx`): brand, category pills, then search icon, "Lihat semua" (grid
-  icon), DEALS (red), theme toggle (label only >= 1360px wide). Search icon expands an
-  inline field over the pills (fade/slide, no width animation); × clears and closes it.
-- **Rail** (`Rail.tsx`, ~96px): round ~64px thumbnails + one-line 12px name, primary ring on
-  the selected one, red "%" dot on promos; lists category / deals / search results; keeps the
-  selected item in view. Empty search shows a compact empty state here.
-- **Stage** (`Stage.tsx`): index-based carousel. Slides are absolutely centred and placed with
-  `translateX(offset * 100%)`; neighbours' image scaled 0.6 + opacity 0.5, text hidden; only
-  index ±2 is rendered. Hero image box `--s` ≈ 60% of `--stage-h`. Each product has a tint
-  backdrop circle; cut-outs break out over its top edge, photos are a rounded framed square.
+- **Top bar** (`TopBar.tsx`): brand (long-press 3 s = debug overlay), category pills, then
+  search icon, "Lihat semua" (grid icon), DEALS (red), theme switch (sun | moon, icon-only at
+  every width, Indonesian aria-label). Search icon expands an inline field over the pills
+  (fade/slide, no width animation); × clears and closes it.
+- **Rail** (`Rail.tsx`, 96px + 8px left padding): round ~64px thumbnails + 12px name wrapping
+  to max 2 lines, primary ring on the selected one, red "%" dot on promos; lists category /
+  deals / search results; keeps the selected item in view. Empty search shows a compact
+  empty state here.
+- **Stage** (`Stage.tsx` + `useCarouselSlides.ts`): looping, index-based carousel; see
+  "Carousel" under Architecture. Hero image box `--s` ≈ 60% of `--stage-h`. Each product has
+  a tint backdrop circle; cut-outs break out over its top edge, photos are a rounded framed
+  square. Neighbours: image scaled 0.6 + faded 0.5, with a full-strength contact shadow.
 - **Sheet** (`Sheet.tsx`): fixed ~29% height; long description + option chips + the
-  "Ini hanya menu…" note on the left; "Rekomendasi" horizontal row on the right.
+  "Ini hanya menu…" note on the left (bottom fade while more content is below);
+  "Rekomendasi" horizontal row on the right.
 - **"Lihat semua"** (`AllProductsOverlay.tsx`): modal with all products grouped by category
   in the Phase 2 card grid (3 columns, 4 from 1200px). Tap = select + close.
 - Sizes come from vars on `.app` (`layout.css`): `--topbar-h`, `--sheet-h`, `--stage-h`,
@@ -86,8 +89,10 @@ Work in phases and **stop after each one** for the user to review on the tablet:
 2. Data model, category pills, grid, selection, search, on-screen keyboard fix. (done)
 3. Hero carousel, bottom sheet, option price preview, recommendations. (done, then reworked:)
    - 3a. Layout rework to "Concept A + carousel" (static stage). (done)
-   - 3b. Carousel behaviour: swipe/drag/velocity, transitions, float, steam, DEALS, idle reset.
-4. Deals view, idle reset (2 min), dark mode polish, debug overlay (long-press brand 3 s), empty states.
+   - 3b. Carousel behaviour: swipe/drag/velocity, transitions, loop, float, steam, idle
+     reset, debug overlay (pulled forward from phase 4). (done)
+4. Remaining polish. DEALS view, idle reset (2 min) and the debug overlay (long-press brand
+   3 s) already exist (3a/3b); left: dark mode review, empty states review, leftovers.
 5. Offline packaging: PWA build first, then the Capacitor Android wrapper as fallback.
 
 **Testing caveat:** the user currently tests on an **iPad Air 5 (modern Safari)**, not the
@@ -137,8 +142,30 @@ then tell the user what to test on the tablet.
   `.scroll-y` / `.scroll-x` elements. Any new scroller MUST carry one of those classes.
 - `min()` in a custom property is only set inside `@supports (width: min(1px, 2px))` with a
   plain `calc()` before it (a var holding an unsupported function collapses at use time).
-- The Phase 3 scroll-snap carousel was replaced in 3a; its sync lessons still apply in 3b:
-  never let a late "settle" overwrite a newer explicit selection, and detect finger-lift on
-  `document` from the remaining touches so a lost touchend can't wedge the gesture state.
+- `max()`/`min()`/`clamp()` inside custom properties live behind `@supports` (see `tokens.css`,
+  `layout.css`, `global.css`, `Stage.css`). Plain declarations can use a normal fallback line.
+- **Carousel** (`Stage.tsx`, `useCarouselSlides.ts`). No scroll-linked effects, no scroll-snap.
+  - Selection (`useMenuState`) is the single source of truth. A swipe or neighbour tap calls
+    `select()`; slides re-render from the selected index. That is why stage, rail and sheet
+    can't desync, however fast the swipes.
+  - Loops: prev/active/next always exist (n >= 2). Only those 3 are rendered (+ leaving ones
+    for 450 ms).
+  - ±1 change in the same list (n >= 3) = SLIDE (keys kept, CSS transform transition 380 ms
+    ease-out; newcomer enters from ±2, the pushed-out one leaves to ∓2). Anything else
+    (rail jump, overlay, recommendation, search, DEALS, category, n <= 2) = CROSSFADE in place.
+  - Gestures: pointer events, passive listeners, `touch-action: pan-y` on the stage. Axis lock
+    at 8px; drag-follow = 0.55 × finger, max half a slot (inline transform on `.stage__track`,
+    `will-change` only during the drag). Commit if |dx| > 22% of a slot or velocity > 0.35
+    px/ms in the same direction. The click within 450 ms after a drag is swallowed
+    (`onClickCapture`), so a swipe never selects a neighbour. Move/up/cancel listen on
+    `document`; a new pointerdown ends any stuck gesture.
+  - Float (5 s, -6px) on the active image and steam (`hot: true`) are CSS keyframes on
+    transform/opacity, paused via `.stage.is-dragging` / `.app.is-overlay-open` (the pause
+    selectors must out-rank the `animation` shorthand), off with prefers-reduced-motion.
+- Idle reset (`useIdleReset.ts`): 2 min without pointer/touch/key; `?idle=N` = N seconds for
+  testing. Resets menu state, options, search, overlays, rail + sheet scroll (via `resetKey`);
+  keeps the theme.
+- Debug overlay (`DebugOverlay.tsx`): long-press the brand 3 s; shows inner size, dpr,
+  visualViewport, screen, --app-h, root font size, user agent.
 - Options (`useOptions.ts`): price preview only, reset on product change; hero price =
   base (promo price if any) + deltas, animated by `AnimatedPrice` (transform/opacity).

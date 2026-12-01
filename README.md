@@ -24,6 +24,14 @@ bottom sheet with the description, option chips (price preview only) and recomme
 "Lihat semua" opens every product in a grid. Nothing can be ordered: guests order at the
 cashier.
 
+- **Carousel:** swipe left/right (or tap a side product) to browse; it loops around the
+  current list. Hot drinks (`"hot": true`) show soft steam; the active product floats gently.
+- **Idle reset:** after 2 minutes without a touch the menu returns to the first category and
+  product (the dark/light choice is kept). Add `?idle=10` to the URL to test with 10 seconds.
+- **Debug info:** press and hold the brand name "Kedai Bersahaja" for 3 seconds to see the
+  screen size the browser reports (tap the box to close).
+- The steam is positioned for a cup centred in a square cut-out, like the placeholders.
+
 ## Editing the menu
 
 All content lives in **`src/data/menu.json`**. Edit it, save, and rebuild (`npm run build`).
