@@ -1,0 +1,218 @@
+.right {
+  --topbar-h: max(var(--touch), 3rem);
+  --sheet-h: calc(var(--app-h, 100vh) * 0.38);
+}
+
+/* ---------- Top bar ---------- */
+.topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: var(--topbar-h);
+}
+.deals,
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  height: var(--topbar-h);
+  padding: 0 var(--s-3) 0 var(--s-2);
+  border-radius: var(--radius-pill);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  margin-right: var(--s-1);
+}
+.deals {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--shadow-soft);
+}
+.deals__icon,
+.theme-toggle__icon {
+  font-size: 1.25rem;
+  margin-right: var(--s-1);
+}
+.theme-toggle {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* ---------- Hero carousel ---------- */
+.hero {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  margin-right: calc(var(--s-3) * -1); /* let the peek touch the screen edge */
+  overflow: hidden;
+}
+.hero__track {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.hero__slide {
+  flex: 0 0 86%; /* the remaining ~14% shows the next product's image */
+  width: 86%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  scroll-snap-align: start;
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3);
+}
+.hero__img {
+  --hero-size: min(calc(var(--app-h, 100vh) - var(--sheet-h) - var(--topbar-h) - 5.5rem), 30vw);
+  flex: 0 0 auto;
+  position: relative;
+  width: var(--hero-size);
+  height: var(--hero-size);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--image-bg);
+  box-shadow: var(--shadow-lift);
+}
+.hero__img > img,
+.hero__img > .ph {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hero__info {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.hero__name {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 3rem;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+.hero__desc {
+  margin-top: var(--s-1);
+  font-size: 1rem;
+  color: var(--muted);
+  max-width: 28em;
+}
+.hero__price {
+  margin-top: var(--s-3);
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ---------- Bottom sheet (fixed, not draggable) ---------- */
+.sheet {
+  flex: 0 0 var(--sheet-h);
+  height: var(--sheet-h);
+  display: flex;
+  background: var(--surface);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow: var(--sheet-shadow);
+  overflow: hidden;
+}
+.sheet__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4);
+}
+.sheet__title {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 1.75rem;
+  line-height: 1.15;
+}
+.sheet__long {
+  margin-top: var(--s-1);
+  font-size: 0.9375rem;
+  color: var(--muted);
+  max-width: 40em;
+}
+.opt {
+  margin-top: var(--s-2);
+}
+.opt__label {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: var(--s-1);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  padding: 0 var(--s-2);
+  margin: 0 var(--s-1) var(--s-1) 0;
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.chip.is-active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.sheet__note {
+  margin-top: var(--s-2);
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.sheet__recs {
+  flex: 0 0 30%;
+  width: 30%;
+  max-width: 22rem;
+  display: flex;
+  flex-direction: column;
+  padding: var(--s-3) var(--s-3) 0 var(--s-1);
+}
+.recs__title {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: var(--s-1);
+}
+.recs__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px 4px var(--s-3);
+  margin: 0 -4px;
+}
+.rec {
+  display: flex;
+  align-items: center;
+  background: var(--bg);
+  margin-bottom: var(--s-1);
+}
+.rec .card__img {
+  flex: 0 0 4.5rem;
+  width: 4.5rem;
+  padding-top: 4.5rem;
+}
+.rec__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: var(--s-2);
+}
+.rec .card__name {
+  min-height: 0;
+  margin-top: 0;
+}

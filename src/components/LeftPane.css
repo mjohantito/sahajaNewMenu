@@ -1,0 +1,88 @@
+.brand {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 2.25rem;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  min-height: var(--control-h);
+  display: flex;
+  align-items: center;
+}
+
+/* Category pills (no flex gap: Chrome 80 baseline, so margins instead). */
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  margin: var(--s-2) 0 0 0;
+}
+.pill {
+  min-height: var(--control-h);
+  padding: 0 var(--s-2);
+  margin: 0 var(--s-1) var(--s-1) 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+  position: relative;
+  overflow: hidden;
+}
+.pill.is-active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.left__grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: var(--s-1) calc(var(--s-1) * -1) 0;
+  padding: var(--s-1) var(--s-1) var(--s-2);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-gap: var(--s-2) 0.75rem;
+  gap: var(--s-2) 0.75rem;
+}
+
+.search {
+  flex: 0 0 auto;
+  padding: var(--s-1) 0 var(--s-3);
+  background: var(--bg);
+  position: relative;
+}
+.search__box {
+  display: flex;
+  align-items: center;
+  min-height: 3.25rem;
+  height: max(var(--touch), 3.25rem);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  padding: 0 var(--s-1) 0 var(--s-2);
+  box-shadow: var(--shadow-soft);
+}
+.search__icon {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 1.25rem;
+  margin-right: var(--s-1);
+}
+.search__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text);
+  outline: none;
+}
+.search__input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}

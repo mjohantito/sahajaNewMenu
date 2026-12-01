@@ -1,0 +1,82 @@
+.card {
+  position: relative;
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  padding: var(--s-1);
+  box-shadow: var(--shadow-soft);
+  min-height: var(--touch);
+}
+
+/* Selected outline drawn with a pseudo-element so we can animate opacity only. */
+.card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: inherit;
+  border: 3px solid var(--outline-selected);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-med) var(--ease);
+}
+.card.is-selected::after {
+  opacity: 1;
+}
+
+/* Square image box (padding hack: aspect-ratio needs Chrome 88). */
+.card__img {
+  position: relative;
+  width: 100%;
+  padding-top: 100%;
+  border-radius: calc(var(--radius-card) - 6px);
+  overflow: hidden;
+  background: var(--image-bg);
+}
+.card__img > img,
+.card__img > .ph {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card__name {
+  margin-top: var(--s-1);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25;
+  min-height: 2.5em; /* two lines, keeps the grid rows even */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 0 2px;
+}
+
+.card__price {
+  margin-top: 2px;
+  padding: 0 2px 2px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+/* Placeholder (phase 1 only) */
+.ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.75rem;
+  background: linear-gradient(135deg, #e9c98f 0%, #c98e55 100%);
+  opacity: 0.9;
+}
+[data-theme='dark'] .ph {
+  background: linear-gradient(135deg, #6b4b2e 0%, #3e2a1a 100%);
+}
