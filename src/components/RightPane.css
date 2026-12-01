@@ -50,8 +50,7 @@
 .hero__track {
   display: flex;
   height: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: hidden; /* phase 3: becomes a horizontal snap scroller (.scroll-x) */
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
@@ -76,8 +75,7 @@
   background: var(--image-bg);
   box-shadow: var(--shadow-lift);
 }
-.hero__img > img,
-.hero__img > .ph {
+.hero__img > img {
   position: absolute;
   top: 0;
   left: 0;
@@ -107,9 +105,9 @@
   max-width: 28em;
 }
 .hero__price {
+  display: block;
   margin-top: var(--s-3);
   font-size: 2.25rem;
-  font-weight: 700;
   line-height: 1;
 }
 
@@ -143,6 +141,11 @@
 .opt {
   margin-top: var(--s-2);
 }
+.opt__hint {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
 .opt__label {
   font-size: 0.8125rem;
   font-weight: 700;
@@ -166,6 +169,12 @@
   color: var(--text);
   font-size: 0.9375rem;
   font-weight: 600;
+}
+.chip__delta {
+  margin-left: 0.4em;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  opacity: 0.75;
 }
 .chip.is-active {
   background: var(--primary);
@@ -198,6 +207,7 @@
 }
 .rec {
   display: flex;
+  width: 100%;
   align-items: center;
   background: var(--bg);
   margin-bottom: var(--s-1);

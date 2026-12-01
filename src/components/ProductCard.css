@@ -37,8 +37,7 @@
   overflow: hidden;
   background: var(--image-bg);
 }
-.card__img > img,
-.card__img > .ph {
+.card__img > img {
   position: absolute;
   top: 0;
   left: 0;
@@ -47,10 +46,26 @@
   object-fit: cover;
 }
 
+/* Promo badge: red is reserved for deals/promos only. */
+.badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.5;
+}
+
 .card__name {
   margin-top: var(--s-1);
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.25;
   min-height: 2.5em; /* two lines, keeps the grid rows even */
   display: -webkit-box;
@@ -61,22 +76,23 @@
 }
 
 .card__price {
+  display: block;
   margin-top: 2px;
   padding: 0 2px 2px;
   font-size: 0.9375rem;
-  font-weight: 700;
 }
 
-/* Placeholder (phase 1 only) */
-.ph {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
-  font-size: 0.75rem;
-  background: linear-gradient(135deg, #e9c98f 0%, #c98e55 100%);
-  opacity: 0.9;
+/* ---------- Price (shared) ---------- */
+.price {
+  font-weight: 700;
+  white-space: nowrap;
 }
-[data-theme='dark'] .ph {
-  background: linear-gradient(135deg, #6b4b2e 0%, #3e2a1a 100%);
+.price--promo .price__now {
+  color: var(--accent);
+}
+.price__was {
+  margin-left: 0.35em;
+  font-size: 0.75em;
+  font-weight: 500;
+  color: var(--muted);
 }

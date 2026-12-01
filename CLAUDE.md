@@ -60,7 +60,7 @@ sheet (~38% of the height) with details/options on the left and "Rekomendasi" on
 Work in phases and **stop after each one** for the user to review on the tablet:
 
 1. Scaffold, tokens, fonts, theme toggle, two-pane shell with static placeholders. (done)
-2. Data model, category pills, grid, selection, search.
+2. Data model, category pills, grid, selection, search, on-screen keyboard fix. (done)
 3. Hero carousel, bottom sheet, option price preview, recommendations.
 4. Deals view, idle reset (2 min), dark mode polish, debug overlay (long-press brand 3 s), empty states.
 5. Offline packaging: PWA build first, then the Capacitor Android wrapper as fallback.
@@ -75,4 +75,22 @@ then tell the user what to test on the tablet.
 - `npm run dev`: dev server (exposed on the LAN so the tablet can open it)
 - `npm run build` / `npm run preview`: production build / serve it
 - `node scripts/screenshot.mjs [url] [outDir]`: headless screenshots (output is git-ignored)
+- `node scripts/scenarios.mjs [url] [outDir]`: interaction checks at 1280x800 (category, search,
+  empty state, simulated on-screen keyboard). Extend it in each phase; all checks must PASS.
 - `node scripts/contrast.mjs`: WCAG contrast check of the tokens
+- `node scripts/gen-placeholders.mjs`: regenerate placeholder SVGs in `public/images`
+
+## Architecture notes
+
+- Content: `src/data/menu.json` (types in `src/data/types.ts`, helpers in `src/data/menu.ts`:
+  `formatPrice` gives "10rb" / "12,5rb"). Image paths are relative to `public/` and go
+  through `imageUrl()` (uses `import.meta.env.BASE_URL`).
+- One state source: `src/state/useMenuState.ts` (view = category | deals, query, selectedId,
+  derived `list`). The hero carousel, grid and sheet all read it; the selection always stays
+  inside the current list. Selecting a product outside the list (recommendation) switches
+  to its category. Clearing search returns to the selected product's category.
+- **On-screen keyboard:** the app never follows the shrinking window. `--app-h` is frozen
+  while an input is focused (`kiosk.ts`), the root font size is based on `--app-h` (not vh),
+  and only the search bar moves up via `transform` (`useKeyboardShift.ts`). A capture-phase
+  scroll listener resets any container the browser scrolls, except `.scroll-y` / `.scroll-x`
+  elements. Any new scroller MUST carry one of those classes.
