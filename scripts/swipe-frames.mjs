@@ -6,8 +6,11 @@
 //  - JUMP: in the first frame after release, a slide moves by a different amount than in the
 //    following frames (velocity more than 2x the next frames' and > 1.2 px/ms), or any frame
 //    later shows such a spike;
-//  - MIRROR: the right swipe is not the mirror image of the left swipe from the same start
-//    (outgoing and incoming slide trajectories sampled over time, tolerance 4% of a slot);
+//  - MIRROR: the right swipe is not the mirror image of the left swipe from the same start:
+//    outgoing and incoming slides must follow the same progress curve over time (progress =
+//    share of the way from their release position to their final position, tolerance 0.06;
+//    this ignores how far the finger happened to drag before release, which varies with
+//    test timing) and end at mirrored positions (within 2px), with mirrored opacity;
 //  - the swipe ends on the wrong product or out of place.
 //
 // Usage: node scripts/swipe-frames.mjs [url] [width] [height]
@@ -154,17 +157,19 @@ let slot = 0
 const pickActive = (p) => Math.abs(p.x) < slot * 0.5
 let incomingSign = 1
 const pickIncoming = (p) => Math.abs(p.x - incomingSign * slot) < slot * 0.5
+const pickIncomingL = (p) => Math.abs(p.x - slot) < slot * 0.5
+const pickIncomingR = (p) => Math.abs(p.x + slot) < slot * 0.5
 
 const results = []
-async function pair(label, startName, expectLeft, expectRight) {
+async function pair(label, startName, expectLeft, expectRight, startRight = startName) {
   // left swipe (finger right-to-left = next)
   await railTap(startName)
   slot = await page.$eval('.slide.is-center', (e) => e.offsetWidth)
   const L = await swipe(-300)
   const endL = await text('.slide.is-active .slide__name')
   const railL = await text('.rail__item.is-selected .rail__name')
-  // right swipe from the same start
-  await railTap(startName)
+  // right swipe from the same start (or, for a non-looping 2-item list, from the other end)
+  await railTap(startRight)
   const R = await swipe(300)
   const endR = await text('.slide.is-active .slide__name')
   const railR = await text('.rail__item.is-selected .rail__name')
@@ -178,10 +183,62 @@ async function pair(label, startName, expectLeft, expectRight) {
   incomingSign = -1
   const outR = trajectory(R, pickActive)
   const inR = trajectory(R, pickIncoming)
-  let mirrorErr = 0
-  if (outL && outR) for (let i = 0; i < SAMPLES.length; i++) mirrorErr = Math.max(mirrorErr, Math.abs(outL[i].x + outR[i].x))
-  if (inL && inR) for (let i = 0; i < SAMPLES.length; i++) mirrorErr = Math.max(mirrorErr, Math.abs(inL[i].x + inR[i].x), Math.abs(inL[i].op - inR[i].op) * slot)
-  const mirrorOk = !!(outL && outR && inL && inR) && mirrorErr <= slot * 0.04 + 3
+  // progress curves: (x(t) - x(release)) / (x(end) - x(release)), compared left vs right
+  const progress = (tr, endX, startX) => tr.map((p) => (Math.abs(endX - startX) < 1 ? 1 : (p.x - startX) / (endX - startX)))
+  let mirrorErr = 0 // worst progress difference
+  let endErr = 0 // px
+  let opErr = 0
+  const cmp = (a, b, recA, recB, pickA, pickB) => {
+    if (!a || !b) return false
+    const sA = series(recA)
+    const sB = series(recB)
+    const one = (s, pick) => {
+      for (const pts of s.values()) {
+        const r = pts.filter((p) => p.t <= recA.release).pop() || pts[0]
+        if (pick(r)) return pts
+      }
+      return null
+    }
+    incomingSign = 1
+    const ptsA = one(sA, pickA)
+    incomingSign = -1
+    const ptsB = one(sB, pickB)
+    if (!ptsA || !ptsB) return false
+    const relA = ptsA.filter((p) => p.t <= recA.release).pop() || ptsA[0]
+    const relB = ptsB.filter((p) => p.t <= recB.release).pop() || ptsB[0]
+    const endA = ptsA[ptsA.length - 1]
+    const endB = ptsB[ptsB.length - 1]
+    // Align on the frame where the motion actually starts after release (removes one-frame
+    // scheduling differences between two runs; the motion itself must still match).
+    const startOf = (pts, rel, rec) => {
+      const m = pts.find((p) => p.t > rec.release && Math.abs(p.x - rel.x) > 0.5)
+      return m ? m.t : rec.release
+    }
+    const sample = (pts, t0) =>
+      SAMPLES.map((dt) => {
+        const t = t0 + dt
+        for (let i = 1; i < pts.length; i++) {
+          if (pts[i].t >= t) {
+            const k = (t - pts[i - 1].t) / Math.max(1, pts[i].t - pts[i - 1].t)
+            return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k, op: pts[i - 1].op + (pts[i].op - pts[i - 1].op) * k }
+          }
+        }
+        return { x: pts[pts.length - 1].x, op: pts[pts.length - 1].op }
+      })
+    a = sample(ptsA, startOf(ptsA, relA, recA))
+    b = sample(ptsB, startOf(ptsB, relB, recB))
+    const pa = progress(a, endA.x, relA.x)
+    const pb = progress(b, endB.x, relB.x)
+    for (let i = 0; i < SAMPLES.length; i++) {
+      mirrorErr = Math.max(mirrorErr, Math.abs(pa[i] - pb[i]))
+      opErr = Math.max(opErr, Math.abs(a[i].op - b[i].op))
+    }
+    endErr = Math.max(endErr, Math.abs(endA.x + endB.x))
+    return true
+  }
+  const haveOut = cmp(outL, outR, L, R, pickActive, pickActive)
+  const haveIn = cmp(inL, inR, L, R, pickIncomingL, pickIncomingR)
+  const mirrorOk = haveOut && haveIn && mirrorErr <= 0.06 && endErr <= 2 && opErr <= 0.08
   const endOk = endL === expectLeft && endR === expectRight && railL === endL && railR === endR
   const ok = !jl.out.length && !jr.out.length && mirrorOk && endOk
   results.push({
@@ -189,7 +246,7 @@ async function pair(label, startName, expectLeft, expectRight) {
     ok,
     frames: `${L.frames.length}/${R.frames.length}`,
     firstFrameRatio: `${jl.worstRatio.toFixed(2)} / ${jr.worstRatio.toFixed(2)}`,
-    mirrorErrPx: `${mirrorErr.toFixed(1)} (max ${(slot * 0.04 + 3).toFixed(1)})`,
+    mirrorErrPx: `progress ${mirrorErr.toFixed(3)} (max 0.06), end ${endErr.toFixed(1)}px, opacity ${opErr.toFixed(2)}`,
     ends: `${endL} | ${endR}`,
     problems: [...jl.out.map((x) => 'left: ' + x), ...jr.out.map((x) => 'right: ' + x), ...(mirrorOk ? [] : ['mirror mismatch']), ...(endOk ? [] : [`ended on ${endL}/${endR}, rail ${railL}/${railR}`])],
   })
@@ -216,7 +273,8 @@ await page.tap('.icon-btn[aria-label="Cari menu"]')
 await page.keyboard.type('teh')
 await page.evaluate(() => document.activeElement.blur())
 await wait(600)
-await pair('Search n=2 ("teh")', 'Teh Tarik', 'Es Teh Lemon', 'Es Teh Lemon')
+// n = 2 does not loop: left from the first, right from the second (mirror images)
+await pair('Search n=2 ("teh"), no loop', 'Teh Tarik', 'Es Teh Lemon', 'Teh Tarik', 'Es Teh Lemon')
 
 // n = 1: swipe must spring back, no neighbours, no jump
 await page.tap('.search__clear')
@@ -239,14 +297,15 @@ await page.keyboard.type('pizza')
 await wait(500)
 {
   const visible = await page.$$eval('.stage__layer:not(.is-leaving) .slide:not(.is-hidden)', (els) => els.length)
-  results.push({ label: 'Search n=0 ("pizza")', ok: visible === 1, frames: '-', firstFrameRatio: '-', mirrorErrPx: '-', ends: `${visible} slide (last product kept)`, problems: [] })
+  const emptyShown = !!(await page.$('.stage__empty'))
+  results.push({ label: 'Search n=0 ("pizza")', ok: visible === 0 && emptyShown, frames: '-', firstFrameRatio: '-', mirrorErrPx: '-', ends: `${visible} slides, empty state ${emptyShown ? 'shown' : 'MISSING'}`, problems: [] })
 }
 
 await browser.close()
 console.log(`\nSwipe frame test at ${W}x${H} (${url})\n`)
 for (const r of results) {
   console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.label}`)
-  console.log(`      frames L/R ${r.frames} | worst first-frame ratio L/R ${r.firstFrameRatio} | mirror error ${r.mirrorErrPx} | ends ${r.ends}`)
+  console.log(`      frames L/R ${r.frames} | worst first-frame ratio L/R ${r.firstFrameRatio} | mirror ${r.mirrorErrPx} | ends ${r.ends}`)
   for (const p of r.problems) console.log(`      ! ${p}`)
 }
 if (errors.length) console.log('\npage errors:\n' + errors.join('\n'))

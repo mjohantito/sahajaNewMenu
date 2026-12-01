@@ -30,7 +30,6 @@ cashier.
   product (the dark/light choice is kept). Add `?idle=10` to the URL to test with 10 seconds.
 - **Debug info:** press and hold the brand name "Kedai Bersahaja" for 3 seconds to see the
   screen size the browser reports (tap the box to close).
-- The steam is positioned for a cup centred in a square cut-out, like the placeholders.
 
 ## Editing the menu
 
@@ -73,8 +72,79 @@ While `npm run dev` is running, changes show up immediately.
 Tips:
 - Remove `"promo"` entirely to end a promo. Prices are whole rupiah (`12500` shows as "12,5rb").
 - A product can have no options: use `"optionGroups": []`.
-- In development, the browser console warns about unknown `categoryId` or `recommendationIds`.
-- Product order in the file is the order in the grid.
+- Product order in the file is the order in the rail and the carousel.
+- After every edit run **`npm run validate`** (see below). `npm run build` runs it too and
+  stops if there is an error.
+
+## Content checklist for the client
+
+Per product, please provide:
+
+| What | Example | Notes |
+|---|---|---|
+| Name | Es Kopi Susu | As it should appear on the menu. |
+| Category | Kopi / Non-kopi / Snack | New categories are fine; tell us the name and order. |
+| Price | 18.000 | Normal price in rupiah. |
+| Promo price (optional) | 15.000 | Only for products on promo (they appear under DEALS). |
+| Short description | Espresso, susu segar, dan gula aren yang pas. | One sentence, max ~90 characters (2 lines). |
+| Long description | 2–3 sentences | Taste, ingredients, origin, how it is served. |
+| Options (optional) | Ukuran: Kecil (+0) / Besar (+4.000) | Per group: name, pick one or pick several, each choice with its extra price, and the default choice. |
+| Recommendations | Pisang Goreng, Roti Bakar | 2–4 other products that go well with it. |
+| Served hot? | ya / tidak | Hot drinks get a soft steam effect. |
+| Photo | es-kopi-susu.png | See below. |
+
+Photo checklist:
+- **Cut-out preferred:** the product on a **transparent background** (PNG), cropped close
+  around the product, at least **1000x1000 px**. A normal square photo also works.
+- One photo per product, **named after the product** (`es-kopi-susu.png`, the id in
+  menu.json), in one folder. JPEG or PNG; not HEIC (export iPhone photos as JPEG).
+- Same lighting and angle for all products looks best; no text or logos on the photo.
+- Optional per product: a backdrop colour that suits it (otherwise we pick one).
+
+Also tell us: the final category names and order, and whether option names such as
+"Less Sugar" / "Half Sugar" should stay in English or become Indonesian
+("Sedikit gula" / "Setengah gula").
+
+### Validate the menu: `npm run validate`
+
+Checks `src/data/menu.json` and reports, per product:
+- **errors** (the build stops): invalid JSON, duplicate product/category/option/choice ids,
+  unknown `categoryId`, missing image or thumb files in `public/`, recommendation ids that
+  don't exist (or a product recommending itself / the same one twice), missing names or
+  descriptions, prices that aren't whole rupiah, a promo price not lower than the price,
+  more than one default in a single-select group, invalid `imageType` / `tint` / `hot`;
+- **warnings**: suspiciously low prices (18 instead of 18000), short descriptions longer than
+  two lines, single-select groups without a default, fewer than 2 or more than 4
+  recommendations, missing tint, categories without products, no promos at all.
+
+Example output:
+
+```
+Validating src/data/menu.json: 15 products, 3 categories
+  ERROR    products[2] "kopi-tubruk": recommendation "pisang-gorng" is not a product id
+  ERROR    products[3] "cappuccino": image file not found: public/images/cappuccino.webp
+  warning  products[6] "matcha-latte": price 26 looks too small (rupiah, not thousands: 18000 = 18rb)
+```
+
+### Prepare photos: `npm run images`
+
+1. Put the original photos in a folder named **`photos/`** (not committed to git), each named
+   after the product id: `photos/es-kopi-susu.png`, `photos/roti-bakar.jpg`, …
+2. Run `npm run images` (or `npm run images -- --update-menu` to also point menu.json at the
+   new files and set `imageType` automatically).
+3. Run `npm run validate`.
+
+For every photo it writes to `public/images/`:
+- `<id>.webp`: hero, about **1000x1000**, quality 80;
+- `<id>-600.webp`: thumbnail, about **600x600**, quality 78.
+
+Cut-outs (PNG/WebP with transparency) **keep their transparency**; empty transparent borders
+are trimmed and the product is centred on a square with a small margin, so it appears as large
+as possible. Normal photos are cropped to a square around the most interesting area. Small
+originals are never enlarged. The report lists each file's original size, hero and thumbnail
+sizes, and warns about: heroes over 150 KB, thumbnails over 60 KB, originals smaller than
+1000px, files whose name matches no product, and unsupported files (HEIC). Options:
+`--in <folder>`, `--out <folder>`, `--menu <file>`.
 
 ### Product photos
 
@@ -91,15 +161,12 @@ Two styles are supported, per product (`"imageType"`):
 `"tint"` is the circle colour: a soft colour that suits the product in light mode, and a
 deep, muted version for dark mode (it should stay quiet behind the image).
 
-- Put photos in **`public/images/`** and point `"image"` at them (`"images/name.webp"`).
-- Format: **WebP** (quality ~80). JPEG also works but is larger.
-- Size: **square**. `image` about **1000x1000 px** (big hero photo). Optional `thumb` about
-  **600x600 px** (grid and recommendation cards); without `thumb` the cards use `image`.
-  Aim for under ~150 KB per hero photo and ~60 KB per thumb so scrolling stays smooth.
+- Images live in **`public/images/`**; `"image"` / `"thumb"` point at them (`"images/name.webp"`).
+- Format: **WebP**. Size: **square**. `image` about **1000x1000 px** (hero), `thumb` about
+  **600x600 px** (rail, cards, recommendations; without `thumb` the cards use `image`).
+  Aim for under ~150 KB per hero and ~60 KB per thumb so scrolling stays smooth.
+  **`npm run images` does all of this for you** (see above).
 - The current images are generated placeholders (cut-outs, plus one "photo" example
-  marked "FOTO CONTOH" for Kopi V60), made by
-  `node scripts/gen-placeholders.mjs`. Replace them with real photos one by one.
-
-Convert a photo to WebP, e.g. with `cwebp -q 80 -resize 1000 1000 foto.jpg -o public/images/es-kopi-susu.webp`
-and `cwebp -q 78 -resize 600 600 foto.jpg -o public/images/es-kopi-susu-600.webp` for the thumb
-(from the `webp` package: `brew install webp`), or export as WebP from Photoshop/Figma/Squoosh.
+  marked "FOTO CONTOH" for Kopi V60), made by `node scripts/gen-placeholders.mjs`.
+  Replace them with real photos one by one.
+- The steam on hot drinks is positioned for a cup centred in a square cut-out.

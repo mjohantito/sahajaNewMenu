@@ -32,7 +32,8 @@ function useEnter(key: string | null) {
 
 /** Fixed bottom sheet (not draggable): description + price-preview options, recommendations. */
 export default function Sheet({ m, options, resetKey }: { m: MenuState; options: OptionsState; resetKey: number }) {
-  const p = m.selected
+  // Nothing on the stage (empty search / deals / category) -> no product details either.
+  const p = m.list.length ? m.selected : null
   const pid = p ? p.id : null
   const recs = p ? (p.recommendationIds.map(getProduct).filter(Boolean) as Product[]).slice(0, 4) : []
   const mainRef = useRef<HTMLDivElement>(null)
@@ -71,9 +72,11 @@ export default function Sheet({ m, options, resetKey }: { m: MenuState; options:
         </div>
       </div>
       <aside className="sheet__recs" aria-labelledby="recs-title">
-        <h3 className="recs__title" id="recs-title">
-          Rekomendasi
-        </h3>
+        {p && (
+          <h3 className="recs__title" id="recs-title">
+            Rekomendasi
+          </h3>
+        )}
         <div className={`recs__row scroll-x${enter}`} ref={recsRef}>
           {recs.map((r) => (
             <button type="button" className="rec pressable" key={r.id} onClick={() => m.select(r.id)}>

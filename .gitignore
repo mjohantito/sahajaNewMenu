@@ -23,3 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 screenshots
+
+# Original product photos for "npm run images" (large; keep them outside git or in cloud storage)
+photos/

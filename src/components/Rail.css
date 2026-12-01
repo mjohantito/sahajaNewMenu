@@ -83,27 +83,26 @@
   color: var(--text);
 }
 
-.rail__empty {
-  padding: var(--s-2) 6px;
-  text-align: center;
-}
-.rail__empty-title {
-  font-size: 0.8125rem;
+.rail__caption {
+  margin: 4px 0 var(--s-1);
+  padding-right: 8px;
+  font-size: 11px;
+  font-size: max(11px, 0.6875rem);
   font-weight: 700;
-}
-.rail__empty-text {
-  margin-top: 4px;
-  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
   color: var(--muted);
-  word-break: break-word;
 }
-.rail__empty-btn {
-  margin-top: var(--s-1);
-  min-height: var(--touch);
-  padding: 0 var(--s-2);
-  border-radius: var(--radius-pill);
-  background: var(--primary);
-  color: var(--on-primary);
-  font-size: 0.8125rem;
+.rail__caption--deals {
+  color: var(--accent); /* red: deals only */
+}
+
+.rail__empty {
+  margin-top: var(--s-2);
+  padding: 0 8px 0 0;
+  font-size: 0.75rem;
   font-weight: 600;
+  text-align: center;
+  color: var(--muted);
 }

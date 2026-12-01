@@ -3,6 +3,22 @@ import type { Menu, Product } from './types.ts'
 
 export const menu = raw as Menu
 
+// DEV ONLY (removed from production builds): `?promo=id1,id2` keeps a promo on exactly these
+// products (others lose theirs; a listed product without a promo gets 15% off), and
+// `?promo=` (empty) removes all promos. Lets tests and reviewers see DEALS with 0, 1 or 2
+// products without editing menu.json.
+if (import.meta.env.DEV) {
+  const m = /[?&]promo=([^&]*)/.exec(window.location.search)
+  if (m) {
+    const keep = new Set(decodeURIComponent(m[1]).split(',').filter(Boolean))
+    menu.products = menu.products.map((p) => {
+      if (keep.has(p.id)) return p.promo ? p : { ...p, promo: { price: Math.round((p.price * 0.85) / 500) * 500 } }
+      const { promo: _drop, ...rest } = p
+      return rest
+    })
+  }
+}
+
 const byId = new Map<string, Product>(menu.products.map((p) => [p.id, p]))
 
 export const getProduct = (id: string | null | undefined) => (id ? byId.get(id) : undefined)
@@ -11,6 +27,9 @@ export const productsInCategory = (categoryId: string) =>
   menu.products.filter((p) => p.categoryId === categoryId)
 
 export const promoProducts = () => menu.products.filter((p) => !!p.promo)
+
+/** Rupiah saved by the promo (0 if none). */
+export const promoSaving = (p: Product) => (p.promo ? p.price - p.promo.price : 0)
 
 /** Price before options: promo price if the product is on promo. */
 export const basePrice = (p: Product) => (p.promo ? p.promo.price : p.price)

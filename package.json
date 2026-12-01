@@ -5,8 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "validate": "node scripts/validate-menu.mjs",
+    "images": "node scripts/images.mjs",
     "check:compat": "node scripts/check-compat.mjs",
-    "build": "node scripts/check-compat.mjs && tsc -b && vite build && node scripts/check-compat.mjs --dist",
+    "build": "node scripts/validate-menu.mjs && node scripts/check-compat.mjs && tsc -b && vite build && node scripts/check-compat.mjs --dist",
     "lint": "oxlint",
     "preview": "vite preview"
   },
@@ -28,6 +30,7 @@
     "eslint-plugin-compat": "^7.0.2",
     "oxlint": "^1.94.0",
     "playwright-core": "^1.65.1",
+    "sharp": "^0.35.6",
     "stylelint": "^17.16.0",
     "stylelint-no-unsupported-browser-features": "^8.1.2",
     "terser": "^5.51.4",

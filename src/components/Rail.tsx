@@ -13,7 +13,7 @@ const blurInput = () => {
 
 /** Slim vertical thumbnail rail: current category, deals or search results. */
 export default function Rail({ m, resetKey }: { m: MenuState; resetKey: number }) {
-  const { list, selectedId, isSearching, query } = m
+  const { list, selectedId, isSearching, view } = m
   const ref = useRef<HTMLDivElement>(null)
 
   // New list -> back to top. Selection -> keep its thumbnail visible.
@@ -37,6 +37,12 @@ export default function Rail({ m, resetKey }: { m: MenuState; resetKey: number }
 
   return (
     <nav className="rail scroll-y" ref={ref} aria-label="Daftar produk">
+      {/* Small caption so the guest knows what the rail lists when no pill is active. */}
+      {(isSearching || view.kind === 'deals') && list.length > 0 && (
+        <p className={`rail__caption${isSearching ? '' : ' rail__caption--deals'}`}>
+          {isSearching ? `${list.length} hasil` : 'Promo'}
+        </p>
+      )}
       {list.map((p, i) => {
         const sel = p.id === selectedId
         return (
@@ -59,14 +65,10 @@ export default function Rail({ m, resetKey }: { m: MenuState; resetKey: number }
           </button>
         )
       })}
-      {list.length === 0 && isSearching && (
-        <div className="rail__empty" role="status">
-          <p className="rail__empty-title">Tidak ketemu</p>
-          <p className="rail__empty-text">Belum ada menu “{query.trim()}”. Coba kata lain.</p>
-          <button type="button" className="rail__empty-btn pressable" onClick={() => m.setQuery('')}>
-            Hapus
-          </button>
-        </div>
+      {list.length === 0 && (
+        <p className="rail__empty" role="status">
+          {isSearching ? 'Tidak ada hasil' : view.kind === 'deals' ? 'Belum ada promo' : 'Belum ada menu'}
+        </p>
       )}
     </nav>
   )

@@ -119,7 +119,7 @@ export default function TopBar({ m, theme, onToggleTheme, onOpenAll, resetKey, o
         <button
           type="button"
           className={`icon-btn pressable${open ? ' is-active' : ''}`}
-          aria-label="Cari menu"
+          aria-label={open ? 'Tutup pencarian' : 'Cari menu'}
           aria-pressed={open}
           onClick={() => (open ? closeSearch() : openSearch())}
         >

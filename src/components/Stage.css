@@ -97,6 +97,10 @@
 .slide.is-side .slide__float {
   opacity: 0.5;
 }
+/* Dark: pale products at 0.5 turn muddy grey on the dark green; a touch more presence. */
+[data-theme='dark'] .slide.is-side .slide__float {
+  opacity: 0.6;
+}
 .slide__shadow {
   position: absolute;
   left: 14%;
@@ -116,6 +120,8 @@
 }
 
 .slide__badge {
+  text-transform: none; /* "Promo · hemat 3rb": keep "rb" lowercase like every price */
+  letter-spacing: 0.02em;
   top: 12%;
   left: 6%;
   font-size: 0.8125rem;
@@ -265,4 +271,55 @@
 }
 .stage__layer.is-leaving {
   pointer-events: none;
+}
+
+/* Empty stage: no search results, no promos, or an empty category. */
+.stage__empty {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--s-4);
+}
+.stage__empty-icon {
+  width: 4.5rem;
+  height: 4.5rem;
+  padding: 1.125rem;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+}
+.stage__empty-icon--deals {
+  color: var(--accent); /* red: deals only */
+}
+.stage__empty-title {
+  margin-top: var(--s-2);
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 2rem;
+  line-height: 1.15;
+  max-width: 18em;
+  word-break: break-word;
+}
+.stage__empty-text {
+  margin-top: var(--s-1);
+  font-size: 1rem;
+  color: var(--muted);
+  max-width: 28em;
+}
+.stage__empty-btn {
+  margin-top: var(--s-3);
+  min-height: var(--control-h);
+  padding: 0 var(--s-3);
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 1rem;
+  font-weight: 600;
 }

@@ -13,6 +13,8 @@ bar if it ever appears (alt text = brand name). Everything else in BRIEF.md stil
   The only call to action is the note "Ini hanya menu. Silakan pesan langsung ke kasir."
 - **Indonesian only.** Every visible string (labels, empty states, aria-labels) is Indonesian.
   "DEALS" and the menu's own product/option names (e.g. "Less Sugar") are the exceptions.
+  Tone (phase 4 review): warm and polite, **no pronouns** in UI copy (no "kamu"/"Anda"/"-mu"),
+  sentence case, a friendly "ya" in empty states, prices always "rb" lowercase.
 - **Fully offline** after first load. No CDNs, no runtime network calls. Fonts come from
   `@fontsource/*` (latin subset imports), data from `src/data/menu.json`, images from
   `public/images`. Phase 5 adds a service worker (vite-plugin-pwa) + Capacitor fallback.
@@ -91,8 +93,8 @@ Work in phases and **stop after each one** for the user to review on the tablet:
    - 3a. Layout rework to "Concept A + carousel" (static stage). (done)
    - 3b. Carousel behaviour: swipe/drag/velocity, transitions, loop, float, steam, idle
      reset, debug overlay (pulled forward from phase 4). (done)
-4. Remaining polish. DEALS view, idle reset (2 min) and the debug overlay (long-press brand
-   3 s) already exist (3a/3b); left: dark mode review, empty states review, leftovers.
+4. Polish: 1–2 product lists, copy review, `npm run images`, `npm run validate`, client
+   content checklist (README), DEALS polish, dark mode, empty states. (done)
 5. Offline packaging: PWA build first, then the Capacitor Android wrapper as fallback.
 
 **Testing caveat:** the user currently tests on an **iPad Air 5 (modern Safari)**, not the
@@ -100,7 +102,7 @@ MatePad. Old-engine behaviour is unverified, so keep the baseline strictly and i
 **"Old-browser risks" list** (feature → fallback) in every phase report.
 
 At the end of each phase: `npm run build` must pass (it runs the compat check), run the dev server, run
-`node scripts/screenshot.mjs` (1280x800, 1920x1200, 1024x640, 1180x820, light + dark, using the local
+`node scripts/screenshot.mjs` (1280x800, 1920x1200, 1024x640, 1366x860 iPad, 1280x854 3:2, light + dark, using the local
 Chrome via playwright-core) and check the screenshots, make **one git commit** for the phase,
 then tell the user what to test on the tablet.
 
@@ -115,10 +117,15 @@ then tell the user what to test on the tablet.
   `:has/:is/:where`, nesting, `@container`, `overflow: clip`). eslint-plugin-compat does NOT
   know every DOM API (it misses e.g. `Element.replaceChildren`, Chrome 86): check MDN for new APIs.
 - `npm run check:compat`: the source part of the check on its own
+- `npm run validate [-- file]`: menu.json checks (errors stop `npm run build`; see README)
+- `npm run images [-- --in photos --out public/images --update-menu]`: originals -> WebP hero
+  (~1000) + `-600` thumb, transparency kept for cut-outs, size report (uses `sharp`, dev only)
 - `node scripts/screenshot.mjs [url] [outDir]`: headless screenshots (output is git-ignored)
 - `node scripts/scenarios.mjs [url] [outDir]`: interaction checks at 1280x800 (rail/stage sync,
-  search, empty state, simulated keyboard, overlay, DEALS, options). Extend it in each step;
-  all checks must PASS.
+  search, empty states, simulated keyboard, overlay, DEALS incl. 0/1/2 promos, 1/2-product
+  lists, options, gestures, idle reset). Extend it in each step; all checks must PASS.
+  DEALS-size tests use the **dev-only** `?promo=id1,id2` override (`src/data/menu.ts`,
+  stripped from production builds; tests SKIP there).
 - `node scripts/swipe-frames.mjs [url] [w] [h]`: frame-by-frame swipe jump/mirror test
   (default 1373x922, the iPad's reported viewport). Must pass 12/12.
 - `node scripts/contrast.mjs`: WCAG contrast check of the tokens
@@ -155,8 +162,10 @@ then tell the user what to test on the tablet.
     keys on "previous"). Every slide persists for the life of a list, keyed by product id
     (+ copy number), in a fixed DOM order, positioned only by `translateX(offset * 100%)`.
   - Offsets -2..+2 are displayed (±2 at opacity 0, already in place); farther ones stay
-    mounted with `display: none` and no image. Lists of 2–4 are repeated virtually to >= 5
-    positions so they use the same path; n = 1 has no neighbours.
+    mounted with `display: none` and no image. Lists of 3+ loop (3–4 are repeated virtually
+    to >= 5 positions so they use the same path). Lists of 1–2 do NOT loop: n = 2 shows the
+    other product on one side only (edge swipe = slight rubber-band, no change), n = 1 has
+    no neighbours and swiping is disabled, n = 0 shows the stage empty state.
   - Loop seam: a slide whose offset changes by > 1 is placed (invisible, transitions off) at
     newOffset + dir, then released two frames later. Left and right are one code path with
     the sign of `dir` flipped; swipe/tap pass the direction via `dirHint` (needed for n = 2).
@@ -165,7 +174,10 @@ then tell the user what to test on the tablet.
     new layer (generation) fades in; only then are elements created/removed.
   - `scripts/swipe-frames.mjs` records every visible slide's position on every frame during
     left/right swipes (middle + both seams, n = 6/4/3/2/1/0) and fails on a first-frame jump,
-    a later spike, or a non-mirrored right swipe. Keep it at 12/12.
+    a later spike, or a non-mirrored right swipe (progress curves aligned on motion start,
+    end positions within 2px). Keep it at 12/12.
+- **Empty states**: list empty (search, DEALS, category) -> stage message + action, rail
+  short note, sheet shows only the "Ini hanya menu" note. Texts live in `App.tsx`.
   - Gestures: pointer events, passive listeners, `touch-action: pan-y` on the stage. Axis lock
     at 8px; drag-follow = 0.55 × finger, max half a slot (inline transform on `.stage__track`,
     `will-change` only during the drag). Commit if |dx| > 22% of a slot or velocity > 0.35

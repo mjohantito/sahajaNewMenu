@@ -74,7 +74,7 @@
         },
         {
           "id": "addons",
-          "label": "Add-ons",
+          "label": "Tambahan",
           "type": "multi",
           "choices": [
             {
@@ -154,7 +154,7 @@
         },
         {
           "id": "addons",
-          "label": "Add-ons",
+          "label": "Tambahan",
           "type": "multi",
           "choices": [
             {
@@ -282,7 +282,7 @@
         },
         {
           "id": "addons",
-          "label": "Add-ons",
+          "label": "Tambahan",
           "type": "multi",
           "choices": [
             {
@@ -366,7 +366,7 @@
         },
         {
           "id": "addons",
-          "label": "Add-ons",
+          "label": "Tambahan",
           "type": "multi",
           "choices": [
             {
@@ -397,7 +397,7 @@
       "id": "kopi-v60",
       "name": "Kopi V60",
       "categoryId": "kopi",
-      "shortDescription": "Seduh manual, pilih biji kesukaanmu.",
+      "shortDescription": "Seduh manual dengan biji pilihan.",
       "longDescription": "Kopi seduh manual dengan metode V60. Rasanya ringan dan jernih, menonjolkan karakter asli tiap biji. Tanyakan barista tentang catatan rasa hari ini.",
       "image": "images/kopi-v60.svg",
       "imageType": "photo",
@@ -511,7 +511,7 @@
         },
         {
           "id": "addons",
-          "label": "Add-ons",
+          "label": "Tambahan",
           "type": "multi",
           "choices": [
             {
@@ -673,7 +673,7 @@
         },
         {
           "id": "addons",
-          "label": "Add-ons",
+          "label": "Tambahan",
           "type": "multi",
           "choices": [
             {
@@ -805,7 +805,7 @@
       "name": "Pisang Goreng",
       "categoryId": "snack",
       "shortDescription": "Pisang kepok goreng renyah, empat potong.",
-      "longDescription": "Pisang kepok matang digoreng dengan tepung renyah sampai keemasan. Renyah di luar, lembut di dalam. Pilih taburan kesukaanmu.",
+      "longDescription": "Pisang kepok matang digoreng dengan tepung renyah sampai keemasan. Renyah di luar, lembut di dalam. Taburannya bisa dipilih sesuai selera.",
       "image": "images/pisang-goreng.svg",
       "imageType": "cutout",
       "tint": {
@@ -851,7 +851,7 @@
       "name": "Roti Bakar",
       "categoryId": "snack",
       "shortDescription": "Roti tebal dibakar dengan mentega.",
-      "longDescription": "Roti tawar tebal dibakar di atas arang dengan mentega sampai renyah di pinggir, lalu diisi sesuai pilihanmu.",
+      "longDescription": "Roti tawar tebal dibakar di atas arang dengan mentega sampai renyah di pinggir, lalu diberi isian sesuai pilihan.",
       "image": "images/roti-bakar.svg",
       "imageType": "cutout",
       "tint": {

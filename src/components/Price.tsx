@@ -19,7 +19,7 @@ export default function Price({ product, amount, className = '' }: Props) {
     <span className={`price${promo ? ' price--promo' : ''} ${className}`}>
       <span className="price__now">{formatPrice(shown)}</span>
       {promo && (
-        <s className="price__was" aria-label={`harga normal ${formatPrice(original)}`}>
+        <s className="price__was" aria-label={`Harga sebelum promo ${formatPrice(original)}`}>
           {formatPrice(original)}
         </s>
       )}

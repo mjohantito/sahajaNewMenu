@@ -4,7 +4,8 @@ import AllProductsOverlay from './components/AllProductsOverlay.tsx'
 import DebugOverlay from './components/DebugOverlay.tsx'
 import Rail from './components/Rail.tsx'
 import Sheet from './components/Sheet.tsx'
-import Stage from './components/Stage.tsx'
+import Stage, { type EmptyInfo } from './components/Stage.tsx'
+import { menu } from './data/menu.ts'
 import TopBar from './components/TopBar.tsx'
 import { idleMs, useIdleReset } from './hooks/useIdleReset.ts'
 import { useTheme } from './hooks/useTheme.ts'
@@ -42,8 +43,22 @@ export default function App() {
     }, [m.reset, options.reset]),
   )
 
-  // If a search has no results, keep showing the selected product on the stage.
-  const stageItems = m.list.length ? m.list : m.selected ? [m.selected] : []
+  const firstCategory = menu.categories[0]
+  const empty: EmptyInfo = m.isSearching
+    ? {
+        icon: 'search',
+        title: `Menu “${m.query.trim()}” belum ada di sini`,
+        text: 'Coba kata lain, misalnya “kopi”, “teh”, atau “goreng”.',
+        action: { label: 'Hapus pencarian', onClick: () => m.setQuery('') },
+      }
+    : m.view.kind === 'deals'
+      ? {
+          icon: 'deals',
+          title: 'Belum ada promo saat ini',
+          text: 'Nantikan promo berikutnya, ya. Sementara itu, silakan lihat menu lainnya.',
+          action: { label: `Lihat menu ${firstCategory.label}`, onClick: () => m.selectCategory(firstCategory.id) },
+        }
+      : { icon: 'menu', title: 'Menu di kategori ini belum tersedia', text: 'Coba kategori lain, ya.' }
 
   return (
     <div className={`app${allOpen ? ' is-overlay-open' : ''}`} ref={appRef}>
@@ -58,7 +73,7 @@ export default function App() {
       <div className="app__body">
         <Rail m={m} resetKey={resetKey} />
         <div className="app__main">
-          <Stage items={stageItems} selectedId={m.selectedId} selectedTotal={options.total} onSelect={m.select} />
+          <Stage items={m.list} selectedId={m.selectedId} selectedTotal={options.total} onSelect={m.select} empty={empty} />
           <Sheet m={m} options={options} resetKey={resetKey} />
         </div>
       </div>

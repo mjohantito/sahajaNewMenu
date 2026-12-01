@@ -12,9 +12,11 @@ import type { Product } from '../data/types.ts'
  *  2. Each slide is positioned purely by its offset from the active one: translateX(off*100%).
  *     Offsets -2..+2 are displayed (±2 invisible, already in place for the next step);
  *     farther ones stay mounted with display:none.
- *  3. Short lists are repeated virtually until there are at least 5 positions (V >= 5), so
- *     n = 2, 3, 4 use the same code path as long lists (e.g. n=3 -> A B C A B C).
- *     n = 1 has no neighbours; n = 0 renders nothing.
+ *  3. Lists of 3+ LOOP. Short looping lists are repeated virtually until there are at least
+ *     5 positions (V >= 5), so n = 3, 4 use the same code path as long lists
+ *     (e.g. n=3 -> A B C A B C). Lists of 1–2 do NOT loop (no duplicate neighbours):
+ *     n = 2 shows the other product on one side only; n = 1 has no neighbours; n = 0 renders
+ *     nothing (the stage shows an empty state instead).
  *  4. A STEP moves the virtual position by dir = ±1. A slide whose offset changes by more than
  *     one (the loop seam) is first placed, invisible and with transitions off, one slot beyond
  *     its new offset on the incoming side (newOff + dir), then two frames later it transitions
@@ -46,10 +48,12 @@ type Gen = {
   enter: boolean
 }
 
-const copiesFor = (n: number) => (n <= 1 ? 1 : Math.ceil(5 / n))
+export const loops = (n: number) => n >= 3
+const copiesFor = (n: number) => (loops(n) ? Math.ceil(5 / n) : 1)
 
 /** Signed circular distance of virtual index v from vpos, in (-V/2, V/2]. */
-function offOf(v: number, vpos: number, V: number) {
+function offOf(v: number, vpos: number, V: number, loop = true) {
+  if (!loop) return v - vpos
   let d = (((v - vpos) % V) + V) % V
   if (d > V / 2) d -= V
   return d
@@ -64,7 +68,7 @@ function slidesOf(g: Gen): SlideState[] {
   const out: SlideState[] = []
   for (let v = 0; v < g.V; v++) {
     const p = g.items[v % g.n]
-    const o = g.n === 1 ? 0 : offOf(v, g.vpos, g.V)
+    const o = offOf(v, g.vpos, g.V, loops(g.n))
     const isSeam = g.seam.has(v)
     const off = isSeam ? o + g.dir : o
     out.push({
@@ -103,19 +107,20 @@ export function useCarouselSlides(items: Product[], index: number, dirHint: { cu
     if (g && s.listKey === listKey && n >= 2) {
       const curIdx = g.vpos % n
       const hint = dirHint.current
-      if (hint && (curIdx + hint + n) % n === index) dir = hint
-      else if ((curIdx + 1) % n === index) dir = 1
-      else if ((curIdx - 1 + n) % n === index) dir = -1
+      const wrap = (i: number) => (loops(n) ? (i + n) % n : i)
+      if (hint && wrap(curIdx + hint) === index) dir = hint
+      else if (wrap(curIdx + 1) === index) dir = 1
+      else if (wrap(curIdx - 1) === index) dir = -1
     }
     dirHint.current = 0
 
     if (g && dir) {
       // STEP: same elements, new offsets; mark loop-seam slides for pre-positioning.
-      const next = (g.vpos + dir + g.V) % g.V
+      const next = loops(g.n) ? (g.vpos + dir + g.V) % g.V : g.vpos + dir
       g.seam = new Set()
       for (let v = 0; v < g.V; v++) {
-        const before = offOf(v, g.vpos, g.V)
-        const after = offOf(v, next, g.V)
+        const before = offOf(v, g.vpos, g.V, loops(g.n))
+        const after = offOf(v, next, g.V, loops(g.n))
         if ((Math.abs(before) <= 2 || Math.abs(after) <= 2) && Math.abs(after - before) > 1) g.seam.add(v)
       }
       g.vpos = next

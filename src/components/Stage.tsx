@@ -1,10 +1,18 @@
 import { useEffect, useRef, type MouseEvent } from 'react'
-import { basePrice } from '../data/menu.ts'
+import { basePrice, formatPrice, promoSaving } from '../data/menu.ts'
 import type { Product } from '../data/types.ts'
 import AnimatedPrice from './AnimatedPrice.tsx'
+import { GridIcon, SearchIcon, SparkleIcon } from './icons.tsx'
 import ProductImage from './ProductImage.tsx'
 import './Stage.css'
-import { useCarouselSlides, type SlideState } from './useCarouselSlides.ts'
+import { loops, useCarouselSlides, type SlideState } from './useCarouselSlides.ts'
+
+export type EmptyInfo = {
+  icon: 'search' | 'deals' | 'menu'
+  title: string
+  text: string
+  action?: { label: string; onClick: () => void }
+}
 
 type Props = {
   items: Product[]
@@ -12,6 +20,8 @@ type Props = {
   /** Price of the selected product including option deltas. */
   selectedTotal: number
   onSelect: (id: string) => void
+  /** Shown when `items` is empty (no search results, no promos, empty category). */
+  empty: EmptyInfo
 }
 
 // Gesture tuning
@@ -28,7 +38,7 @@ const GHOST_CLICK_MS = 450 // ignore the click the browser fires after a drag
  * and the slides re-render from the selected index (see useCarouselSlides). That is what
  * keeps stage, rail and sheet in sync no matter how fast the swipes come.
  */
-export default function Stage({ items, selectedId, selectedTotal, onSelect }: Props) {
+export default function Stage({ items, selectedId, selectedTotal, onSelect, empty }: Props) {
   const n = items.length
   const index = Math.max(0, items.findIndex((p) => p.id === selectedId))
   // Direction of the selection the carousel itself is about to make (swipe or neighbour tap).
@@ -78,11 +88,12 @@ export default function Stage({ items, selectedId, selectedTotal, onSelect }: Pr
       if (!commit) return
       const { items: list, index: i, onSelect: select, dirHint: hint } = live.current
       const len = list.length
-      if (len < 2) return
       // Same path for both directions, only the sign differs.
       const dir = dx < 0 ? 1 : -1 // finger to the left = next product
+      const target = loops(len) ? (i + dir + len) % len : i + dir
+      if (target < 0 || target >= len) return // 2 products, no loop: nothing on that side
       hint.current = dir
-      select(list[(i + dir + len) % len].id)
+      select(list[target].id)
     }
     const move = (e: PointerEvent) => {
       if (e.pointerId !== pointerId) return
@@ -104,7 +115,11 @@ export default function Stage({ items, selectedId, selectedTotal, onSelect }: Pr
       samples.push({ x: e.clientX, t: now })
       while (samples.length > 2 && now - samples[0].t > 100) samples.shift()
       const max = slotPx() * FOLLOW_MAX
-      setFollow(Math.max(-max, Math.min(max, dx * FOLLOW)))
+      // Edge of a non-looping list: only a slight rubber-band, so it reads as "nothing there".
+      const { items: list, index: i } = live.current
+      const edge = !loops(list.length) && (dx > 0 ? i === 0 : i === list.length - 1)
+      const f = edge ? 0.15 : FOLLOW
+      setFollow(Math.max(-max, Math.min(max, dx * f)))
     }
     const up = (e: PointerEvent) => {
       if (e.pointerId !== pointerId) return
@@ -123,6 +138,7 @@ export default function Stage({ items, selectedId, selectedTotal, onSelect }: Pr
     }
     const down = (e: PointerEvent) => {
       if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return
+      if (live.current.items.length < 2) return // one product: swiping disabled
       if (pointerId !== -1) endDrag(false) // a lost pointerup must never wedge the gesture
       pointerId = e.pointerId
       x0 = e.clientX
@@ -188,6 +204,24 @@ export default function Stage({ items, selectedId, selectedTotal, onSelect }: Pr
           </div>
         ))}
       </div>
+      {n === 0 && (
+        <div className="stage__empty" role="status">
+          {empty.icon === 'deals' ? (
+            <SparkleIcon className="stage__empty-icon stage__empty-icon--deals" />
+          ) : empty.icon === 'menu' ? (
+            <GridIcon className="stage__empty-icon" />
+          ) : (
+            <SearchIcon className="stage__empty-icon" />
+          )}
+          <p className="stage__empty-title">{empty.title}</p>
+          <p className="stage__empty-text">{empty.text}</p>
+          {empty.action && (
+            <button type="button" className="stage__empty-btn pressable" onClick={empty.action.onClick}>
+              {empty.action.label}
+            </button>
+          )}
+        </div>
+      )}
     </section>
   )
 }
@@ -235,7 +269,7 @@ function SlideView({ slide, active, fadeIn, total, position, onTap }: SlideProps
             </div>
           )}
         </div>
-        {p.promo && <span className="badge slide__badge">Promo</span>}
+        {p.promo && <span className="badge slide__badge">Promo · hemat {formatPrice(promoSaving(p))}</span>}
       </div>
       <div className="slide__text">
         <h2 className="slide__name">{p.name}</h2>

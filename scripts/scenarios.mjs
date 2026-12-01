@@ -98,12 +98,15 @@ const inSync = (s, name) => s.stage === name && s.rail === name && s.railVisible
   const { ctx, page } = await open()
   await page.tap('.icon-btn[aria-label="Cari menu"]')
   await page.keyboard.type('pizza')
-  check(!!(await page.$('.rail__empty')), 'search "pizza" shows the rail empty state')
-  check((await text(page, '.slide.is-active .slide__name')) === 'Es Kopi Susu', 'stage keeps the last product')
-  await page.waitForTimeout(450) // let fade-ins finish
+  check(!!(await page.$('.rail__empty')), 'search "pizza" shows the rail empty note')
+  await page.waitForTimeout(500) // old layer fades out
+  const title = await text(page, '.stage__empty-title')
+  const visibleSlides = await page.$$eval('.stage__layer:not(.is-leaving) .slide:not(.is-hidden)', (e) => e.length)
+  const sheetDetails = await page.$('.sheet__content')
+  check(title === 'Menu “pizza” belum ada di sini' && visibleSlides === 0 && !sheetDetails, `stage shows the empty state, no product, no sheet details ("${title}")`)
   await page.screenshot({ path: `${outDir}/a3-empty.png` })
-  await page.tap('.rail__empty-btn')
-  check((await railNames(page)).length === 6, 'Hapus restores the list')
+  await page.tap('.stage__empty-btn')
+  check((await railNames(page)).length === 6 && !!(await page.$('.sheet__content')), '"Hapus pencarian" restores the list and the sheet')
   await ctx.close()
 }
 
@@ -397,6 +400,89 @@ const settledIn = (f, name) => inSync(f, name) && f.sheetOk && f.slides === 3 &&
   const label = await page.$eval('.theme-switch', (e) => e.getAttribute('aria-label'))
   const visibleText = await page.$eval('.theme-switch', (e) => e.innerText.trim())
   check(!!label && !visibleText, `theme switch: aria-label "${label}", icon-only`)
+  await ctx.close()
+}
+
+// 14. Short lists: 1 and 2 products (search) and DEALS with 0/1/2/3 promos.
+//     No loop, no duplicate neighbours, no swiping with one product.
+/** Names of the visible slides, left to right, and which is active. */
+const visibleSlides = (page) =>
+  page.$$eval('.stage__layer:not(.is-leaving) .slide:not(.is-hidden)', (els) =>
+    els
+      .map((e) => ({ x: e.getBoundingClientRect().left, name: e.querySelector('.slide__name').textContent, active: e.classList.contains('is-active') }))
+      .sort((a, b) => a.x - b.x)
+      .map((s) => (s.active ? `[${s.name}]` : s.name))
+      .join(' '),
+  )
+const searchFor = async (page, q) => {
+  await page.tap('.icon-btn[aria-label="Cari menu"]')
+  await page.keyboard.type(q)
+  await page.evaluate(() => document.activeElement.blur())
+  await wait(600)
+}
+{
+  const { ctx, page } = await open()
+  const cdp = await ctx.newCDPSession(page)
+  // one product
+  await searchFor(page, 'tubruk')
+  check((await visibleSlides(page)) === '[Kopi Tubruk]', `search 1 result: only the product, no neighbours (${await visibleSlides(page)})`)
+  await swipe(cdp, { dx: -300 })
+  await wait(100)
+  const follow = await page.$eval('.stage__track', (e) => e.style.transform)
+  await wait(500)
+  let f = await full(page)
+  check(f.stage === 'Kopi Tubruk' && !follow && (await visibleSlides(page)) === '[Kopi Tubruk]', `1 product: swiping disabled (no drag-follow, still Kopi Tubruk)`)
+  // two products
+  await page.tap('.search__clear')
+  await searchFor(page, 'teh')
+  check((await visibleSlides(page)) === '[Teh Tarik] Es Teh Lemon', `search 2 results: one neighbour, no duplicate (${await visibleSlides(page)})`)
+  await swipe(cdp, { dx: 300 }) // nothing on the left: springs back
+  await wait(700)
+  check((await visibleSlides(page)) === '[Teh Tarik] Es Teh Lemon', 'swipe right at the first of 2: no loop, stays')
+  await swipe(cdp, { dx: -300 })
+  await wait(700)
+  f = await full(page)
+  check(f.stage === 'Es Teh Lemon' && f.rail === 'Es Teh Lemon' && f.sheetOk && (await visibleSlides(page)) === 'Teh Tarik [Es Teh Lemon]', `swipe left -> Es Teh Lemon, neighbour on the left only (${await visibleSlides(page)})`)
+  await swipe(cdp, { dx: -300 }) // nothing on the right
+  await wait(700)
+  check((await visibleSlides(page)) === 'Teh Tarik [Es Teh Lemon]', 'swipe left at the last of 2: no loop, stays')
+  await page.tap('.search__clear')
+  await ctx.close()
+}
+for (const [promo, expect] of [
+  ['', ''],
+  ['teh-tarik', '[Teh Tarik]'],
+  ['es-kopi-susu,pisang-goreng', '[Es Kopi Susu] Pisang Goreng'],
+]) {
+  const { ctx, page } = await open(`?promo=${promo}`)
+  await page.tap('.deals')
+  await wait(600)
+  const names = await railNames(page)
+  const n = promo ? promo.split(',').length : 0
+  if (names.length !== n) {
+    // production build: the ?promo= override is stripped, DEALS shows the real promos
+    console.log(`SKIP  DEALS with ${n} promo(s): ?promo= override is dev-only (got ${names.length})`)
+    await ctx.close()
+    continue
+  }
+  if (!n) {
+    const title = await text(page, '.stage__empty-title')
+    check(title === 'Belum ada promo saat ini' && !!(await page.$('.rail__empty')), `DEALS with 0 promos: empty state ("${title}")`)
+    await page.waitForTimeout(450)
+    await page.screenshot({ path: `${outDir}/a7-deals-empty.png` })
+    await page.tap('.stage__empty-btn')
+    check((await text(page, '.pill.is-active')) === 'Kopi', 'empty DEALS button -> back to Kopi')
+  } else {
+    check((await visibleSlides(page)) === expect, `DEALS with ${n} promo(s): ${await visibleSlides(page)}`)
+  }
+  await ctx.close()
+}
+{
+  const { ctx, page } = await open()
+  await page.tap('.deals')
+  await wait(600)
+  const v = await visibleSlides(page)
+  check(v === 'Pisang Goreng [Es Kopi Susu] Teh Tarik', `DEALS with 3 promos loops, 3 different products (${v})`)
   await ctx.close()
 }
 

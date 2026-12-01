@@ -43,6 +43,12 @@
   transform: translate3d(0, 24px, 0) scale(0.98);
   transition: opacity var(--t-med) var(--ease), transform var(--t-med) var(--ease);
 }
+[data-theme='dark'] .overlay__scrim {
+  background: rgba(0, 0, 0, 0.6); /* the light scrim barely shows on the dark background */
+}
+[data-theme='dark'] .overlay__panel {
+  background: var(--surface);
+}
 .overlay.is-open .overlay__scrim,
 .overlay.is-open .overlay__panel {
   opacity: 1;

@@ -12,7 +12,8 @@ const sizes = [
   { w: 1280, h: 800, dpr: 1.5 }, // MatePad SE 11 assumption
   { w: 1920, h: 1200, dpr: 1 },
   { w: 1024, h: 640, dpr: 1 }, // smallest supported
-  { w: 1180, h: 820, dpr: 2 }, // iPad Air 5 landscape (current test device)
+  { w: 1366, h: 860, dpr: 2 }, // the user's test iPad (Safari reports ~1373x922 at 100% zoom)
+  { w: 1280, h: 854, dpr: 2.5 }, // 3:2 tablet (possible Xiaomi alternative)
 ]
 
 const browser = await chromium.launch({ channel: 'chrome' })
