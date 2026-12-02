@@ -126,6 +126,9 @@ Validating src/data/menu.json: 15 products, 3 categories
   warning  products[6] "matcha-latte": price 26 looks too small (rupiah, not thousands: 18000 = 18rb)
 ```
 
+The same rules (in `src/data/validate.ts`) are used by the admin page, with Indonesian
+messages, and by the tablet itself, which refuses to use a downloaded menu that has errors.
+
 ### Prepare photos: `npm run images`
 
 1. Put the original photos in a folder named **`photos/`** (not committed to git), each named
@@ -170,3 +173,34 @@ deep, muted version for dark mode (it should stay quiet behind the image).
   marked "FOTO CONTOH" for Kopi V60), made by `node scripts/gen-placeholders.mjs`.
   Replace them with real photos one by one.
 - The steam on hot drinks is positioned for a cup centred in a square cut-out.
+
+## Online menu updates (sync)
+
+The menu shipped with the app (`src/data/menu.json`) is the offline default. Once an online
+menu source is set up (Supabase, step 5b), each tablet keeps its **own copy of the latest
+published menu, including all photos**, so it keeps working without internet.
+
+- **When it checks:** when the app starts, every 30 minutes while nobody is using it, and
+  as soon as the internet connection comes back.
+- **Safe updates:** a new version is checked with the same rules as `npm run validate`. If it
+  has errors, the tablet ignores it and keeps the last good menu. All photos are downloaded
+  before the version counts as ready; if the download is interrupted, the next check
+  continues where it stopped.
+- **Never mid-use:** a ready version is shown only when the menu returns to its start screen
+  after 2 minutes without a touch (or at the next app start).
+- **Status:** hold the brand name for 3 seconds: the debug box shows the branch, the menu
+  version on screen, a waiting version, the last check and any rejection reasons.
+
+### Branches
+
+Each tablet can belong to a branch. Open the app once with **`?branch=<code>`**, e.g.
+`https://<site>/?branch=cabang-dua`, before installing it; the code is stored on the
+tablet and used on every later start. `?branch=` (empty) clears it. A product with
+`"hiddenInBranches": ["cabang-dua"]` is not shown on that tablet (nor recommended there); a
+category whose products are all hidden disappears. Codes are lowercase with dashes.
+
+### Testing the sync
+
+`node scripts/sync-test.mjs` (with `npm run dev` running) runs the sync against a fake online
+source: a valid update, an invalid one, no internet, an interrupted photo download, branches
+and the 30-minute timer (shortened). It needs no Supabase account.

@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { getSyncStatus } from '../sync/menuSync.ts'
+
+const time = (t: number | null) => (t ? new Date(t).toLocaleTimeString('id-ID') : '-')
 
 /** Hidden diagnostics (long-press the brand for 3 s). Tap anywhere on it to close. */
 export default function DebugOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -12,6 +15,7 @@ export default function DebugOverlay({ open, onClose }: { open: boolean; onClose
       appH: getComputedStyle(document.documentElement).getPropertyValue('--app-h').trim(),
       rootFont: getComputedStyle(document.documentElement).fontSize,
       ua: navigator.userAgent,
+      sync: getSyncStatus(),
     }
   }
   const [info, setInfo] = useState(read)
@@ -41,6 +45,23 @@ export default function DebugOverlay({ open, onClose }: { open: boolean; onClose
         <dt>--app-h / font</dt>
         <dd>
           {info.appH} / {info.rootFont}
+        </dd>
+        <dt>cabang</dt>
+        <dd>{info.sync.branch || 'semua (tidak diatur)'}</dd>
+        <dt>menu</dt>
+        <dd>
+          {info.sync.source === 'sinkron' ? `versi ${info.sync.version} (tersimpan)` : 'bawaan aplikasi'}
+          {info.sync.pendingVersion !== null ? `, versi ${info.sync.pendingVersion} menunggu` : ''}
+        </dd>
+        <dt>sinkron</dt>
+        <dd>
+          {info.sync.state}
+          {info.sync.detail ? `: ${info.sync.detail}` : ''} (cek terakhir {time(info.sync.lastCheckAt)})
+          {info.sync.rejected ? ` / ditolak: ${info.sync.rejected.errors.join('; ')}` : ''}
+        </dd>
+        <dt>penyimpanan</dt>
+        <dd>
+          permanen: {info.sync.persist}, foto: {info.sync.imageStore}
         </dd>
         <dt>userAgent</dt>
         <dd className="debug__ua">{info.ua}</dd>

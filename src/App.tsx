@@ -12,6 +12,7 @@ import { useTheme } from './hooks/useTheme.ts'
 import { useViewportGuard } from './hooks/useViewportGuard.ts'
 import { useMenuState } from './state/useMenuState.ts'
 import { useOptions } from './state/useOptions.ts'
+import { syncAtIdle } from './sync/menuSync.ts'
 
 /**
  * Layout "Concept A + carousel":
@@ -19,7 +20,7 @@ import { useOptions } from './state/useOptions.ts'
  *   rail | stage (hero carousel)
  *        | bottom sheet
  */
-export default function App() {
+export default function App({ onMenuChanged }: { onMenuChanged: () => void }) {
   const { theme, toggle } = useTheme()
   const m = useMenuState()
   const options = useOptions(m.selected)
@@ -29,18 +30,20 @@ export default function App() {
   const appRef = useViewportGuard<HTMLDivElement>()
 
   // Idle: back to the first category, first product, empty search, default options,
-  // sheet at the top, overlays closed. The theme is kept.
+  // sheet at the top, overlays closed. The theme is kept. A newly synced menu version is
+  // applied only here: the whole app remounts with it (same visible result as a reset).
   useIdleReset(
     idleMs(),
     useCallback(() => {
       const a = document.activeElement as HTMLElement | null
       if (a && a.blur) a.blur()
+      if (syncAtIdle()) return onMenuChanged()
       m.reset()
       options.reset()
       setAllOpen(false)
       setDebugOpen(false)
       setResetKey((k) => k + 1)
-    }, [m.reset, options.reset]),
+    }, [m.reset, options.reset, onMenuChanged]),
   )
 
   const firstCategory = menu.categories[0]

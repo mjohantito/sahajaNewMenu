@@ -1,25 +1,80 @@
 import raw from './menu.json'
+import { currentBranch } from '../sync/branch.ts'
 import type { Menu, Product } from './types.ts'
+import { formatIssue, validateMenu } from './validate.ts'
 
-export const menu = raw as Menu
+/** The menu shipped inside the app (offline default until a synced copy exists). */
+export const bundledMenu = raw as Menu
+
+/**
+ * The menu on screen. A live binding: `setActiveMenu` swaps it (at startup, or at the idle
+ * reset when a newly synced version is ready) and the app remounts, so nothing reads a mix.
+ */
+export let menu: Menu = bundledMenu
+let byId = new Map<string, Product>()
+/** Absolute image URL -> blob: URL of the locally stored copy (synced menus). */
+let localImages: Record<string, string> = {}
+
+/** Fill optional lists so the UI never meets `undefined` (synced data may omit them). */
+function normalizeProduct(p: Product): Product {
+  return Array.isArray(p.optionGroups) && Array.isArray(p.recommendationIds)
+    ? p
+    : { ...p, optionGroups: p.optionGroups || [], recommendationIds: p.recommendationIds || [] }
+}
+
+/**
+ * Removes products hidden in this branch (and recommendations pointing at them). A category
+ * that only had hidden products disappears too; categories empty in the data itself stay
+ * (they show the usual empty state).
+ */
+export function forBranch(data: Menu, branch: string | null): Menu {
+  const products = data.products.map(normalizeProduct)
+  const hidden = new Set<string>()
+  if (branch)
+    for (const p of products) if (p.hiddenInBranches && p.hiddenInBranches.indexOf(branch) !== -1) hidden.add(p.id)
+  if (!hidden.size) return { ...data, products }
+  const visible = products
+    .filter((p) => !hidden.has(p.id))
+    .map((p) =>
+      p.recommendationIds.some((r) => hidden.has(r))
+        ? { ...p, recommendationIds: p.recommendationIds.filter((r) => !hidden.has(r)) }
+        : p,
+    )
+  const had = new Set(products.map((p) => p.categoryId))
+  const has = new Set(visible.map((p) => p.categoryId))
+  let categories = data.categories.filter((c) => !had.has(c.id) || has.has(c.id))
+  if (!categories.length) categories = data.categories // the UI needs at least one pill
+  return { ...data, categories, products: visible }
+}
 
 // DEV ONLY (removed from production builds): `?promo=id1,id2` keeps a promo on exactly these
 // products (others lose theirs; a listed product without a promo gets 15% off), and
 // `?promo=` (empty) removes all promos. Lets tests and reviewers see DEALS with 0, 1 or 2
 // products without editing menu.json.
-if (import.meta.env.DEV) {
-  const m = /[?&]promo=([^&]*)/.exec(window.location.search)
-  if (m) {
-    const keep = new Set(decodeURIComponent(m[1]).split(',').filter(Boolean))
-    menu.products = menu.products.map((p) => {
+function devPromoOverride(m: Menu): Menu {
+  const match = /[?&]promo=([^&]*)/.exec(window.location.search)
+  if (!match) return m
+  const keep = new Set(decodeURIComponent(match[1]).split(',').filter(Boolean))
+  return {
+    ...m,
+    products: m.products.map((p) => {
       if (keep.has(p.id)) return p.promo ? p : { ...p, promo: { price: Math.round((p.price * 0.85) / 500) * 500 } }
       const { promo: _drop, ...rest } = p
       return rest
-    })
+    }),
   }
 }
 
-const byId = new Map<string, Product>(menu.products.map((p) => [p.id, p]))
+/** Puts a (validated) menu on screen for this tablet's branch. */
+export function setActiveMenu(data: Menu, images: Record<string, string> = {}) {
+  let m = forBranch(data, currentBranch())
+  if (import.meta.env.DEV) m = devPromoOverride(m)
+  menu = m
+  byId = new Map(m.products.map((p) => [p.id, p]))
+  localImages = images
+}
+
+setActiveMenu(bundledMenu)
 
 export const getProduct = (id: string | null | undefined) => (id ? byId.get(id) : undefined)
 
@@ -44,7 +99,14 @@ export function formatPrice(rupiah: number) {
 /** "+3rb" for option chips; "" for free choices. */
 export const formatDelta = (rupiah: number) => (rupiah > 0 ? `+${formatPrice(rupiah)}` : '')
 
-const asset = (path: string) => import.meta.env.BASE_URL + path.replace(/^\//, '')
+/** Absolute URL of an image path from the menu (relative to public/, or already a URL). */
+export const absoluteImageUrl = (path: string) =>
+  /^https?:\/\//i.test(path) ? path : new URL(import.meta.env.BASE_URL + path.replace(/^\//, ''), window.location.href).href
+/** The stored local copy when the menu came from a sync, else the normal URL. */
+const asset = (path: string) => {
+  const abs = absoluteImageUrl(path)
+  return localImages[abs] || abs
+}
 /** Hero image (large). */
 export const imageUrl = (p: Product) => asset(p.image)
 /** Card image: `thumb` if provided, else the main image. */
@@ -70,13 +132,6 @@ export function searchProducts(query: string) {
 
 // Catch data mistakes early during development (shown in the browser console).
 if (import.meta.env.DEV) {
-  const cats = new Set(menu.categories.map((c) => c.id))
-  for (const p of menu.products) {
-    if (!cats.has(p.categoryId)) console.warn(`[menu] ${p.id}: unknown categoryId "${p.categoryId}"`)
-    for (const r of p.recommendationIds)
-      if (!byId.has(r)) console.warn(`[menu] ${p.id}: unknown recommendation "${r}"`)
-    for (const g of p.optionGroups)
-      if (g.type === 'single' && g.choices.filter((c) => c.default).length > 1)
-        console.warn(`[menu] ${p.id}/${g.id}: more than one default`)
-  }
+  const res = validateMenu(bundledMenu)
+  for (const i of res.errors.concat(res.warnings)) console.warn(`[menu] ${i.level}: ${formatIssue(i, 'en')}`)
 }

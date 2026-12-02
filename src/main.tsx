@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 // Self-hosted fonts (latin subset only, keeps the offline bundle small).
@@ -13,11 +13,28 @@ import './styles/tokens.css'
 import './styles/global.css'
 import App from './App.tsx'
 import { installKioskGuards } from './kiosk.ts'
+import { bootMenu, startSync } from './sync/menuSync.ts'
 
 installKioskGuards()
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+/** A new menu version is applied at the idle reset by remounting the whole app (fresh state). */
+function Root() {
+  const [rev, setRev] = useState(0)
+  return <App key={rev} onMenuChanged={() => setRev((r) => r + 1)} />
+}
+
+// Load the stored synced menu (if any) before the first render, but never wait long for it:
+// on any problem or after 2.5 s the bundled menu is shown.
+let rendered = false
+const render = () => {
+  if (rendered) return
+  rendered = true
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <Root />
+    </StrictMode>,
+  )
+  startSync()
+}
+window.setTimeout(render, 2500)
+bootMenu(() => !rendered).then(render, render)

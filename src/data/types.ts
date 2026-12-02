@@ -22,7 +22,7 @@ export type Product = {
   categoryId: string
   shortDescription: string
   longDescription: string
-  /** Path relative to /public, e.g. "images/es-kopi-susu.webp". */
+  /** Path relative to /public, e.g. "images/es-kopi-susu.webp", or an https URL (synced menus). */
   image: string
   /** Optional smaller image for rail/grid/recommendation cards (~600x600). Falls back to `image`. */
   thumb?: string
@@ -40,6 +40,15 @@ export type Product = {
   promo?: { price: number }
   optionGroups: OptionGroup[]
   recommendationIds: string[]
+  /** Branch slugs (see `?branch=`) where this product is not shown. */
+  hiddenInBranches?: string[]
 }
 
-export type Menu = { categories: Category[]; products: Product[] }
+export type Branch = { slug: string; label: string }
+
+export type Menu = {
+  categories: Category[]
+  products: Product[]
+  /** Optional list of branches, only used to catch typos in `hiddenInBranches`. */
+  branches?: Branch[]
+}

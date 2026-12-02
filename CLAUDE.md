@@ -8,16 +8,21 @@ bar if it ever appears (alt text = brand name). Everything else in BRIEF.md stil
 
 ## Non-negotiables
 
-- **Explore-only.** No ordering, cart, checkout, quantity steppers, "add" buttons, login,
-  accounts or backend. Option chips are for **price preview only**; nothing is saved.
+- **Explore-only.** No ordering, cart, checkout, quantity steppers, "add" buttons, login or
+  accounts for guests. Option chips are for **price preview only**; nothing is saved. The only
+  backend (phase 5) is the owner's menu CMS (Supabase, `/admin`); the guest menu only reads
+  published menus from it.
   The only call to action is the note "Ini hanya menu. Silakan pesan langsung ke kasir."
 - **Indonesian only.** Every visible string (labels, empty states, aria-labels) is Indonesian.
   "DEALS" and the menu's own product/option names (e.g. "Less Sugar") are the exceptions.
   Tone (phase 4 review): warm and polite, **no pronouns** in UI copy (no "kamu"/"Anda"/"-mu"),
   sentence case, a friendly "ya" in empty states, prices always "rb" lowercase.
-- **Fully offline** after first load. No CDNs, no runtime network calls. Fonts come from
-  `@fontsource/*` (latin subset imports), data from `src/data/menu.json`, images from
-  `public/images`. Phase 5 adds a service worker (vite-plugin-pwa) + Capacitor fallback.
+- **Fully offline** after first load. No CDNs. Fonts come from `@fontsource/*` (latin subset
+  imports), data from the bundled `src/data/menu.json` or the synced copy on the device
+  (`src/sync/`), images from `public/images` or the device image store. The only runtime
+  network calls are the background menu sync (never blocks the UI, never required).
+  Phase 5 adds the service worker (vite-plugin-pwa); the app ships as an installed PWA on
+  Vercel (no Capacitor/APK).
 - **Target device:** Huawei MatePad SE 11, landscape, ~1280x800 CSS px, HarmonyOS 2.0
   (older Chromium engine, likely no Google services). Layout must be fluid from
   1024x640 to 1920x1200. Never hardcode the viewport size.
@@ -95,7 +100,11 @@ Work in phases and **stop after each one** for the user to review on the tablet:
      reset, debug overlay (pulled forward from phase 4). (done)
 4. Polish: 1–2 product lists, copy review, `npm run images`, `npm run validate`, client
    content checklist (README), DEALS polish, dark mode, empty states. (done)
-5. Offline packaging: PWA build first, then the Capacitor Android wrapper as fallback.
+5. Online menu + offline PWA (replaces the Capacitor plan): stop after each step.
+   - 5a. Data layer: shared validator, MenuSource (bundled + synced copy), sync, branches. (done)
+   - 5b. Supabase backend: migrations, RLS, storage bucket, seed, env setup docs.
+   - 5c. `/admin` (Indonesian, phone-friendly, lazy-loaded): drafts, photo upload, publish, history.
+   - 5d. vite-plugin-pwa, manifest, wake lock, offline test, Vercel + tablet setup README.
 
 **Testing caveat:** the user currently tests on an **iPad Air 5 (modern Safari)**, not the
 MatePad. Old-engine behaviour is unverified, so keep the baseline strictly and include an
@@ -117,7 +126,11 @@ then tell the user what to test on the tablet.
   `:has/:is/:where`, nesting, `@container`, `overflow: clip`). eslint-plugin-compat does NOT
   know every DOM API (it misses e.g. `Element.replaceChildren`, Chrome 86): check MDN for new APIs.
 - `npm run check:compat`: the source part of the check on its own
-- `npm run validate [-- file]`: menu.json checks (errors stop `npm run build`; see README)
+- `npm run validate [-- file]`: menu.json checks (errors stop `npm run build`; see README).
+  Rules live in `src/data/validate.ts` (shared with admin + runtime; messages in en + id).
+- `node scripts/sync-test.mjs [url]`: menu sync against a fake remote (valid / invalid update,
+  offline, interrupted download, apply only at idle, branches, scheduled check). Uses the
+  **dev-only** `?remote=<json url>` and `?sync=<seconds>` overrides. All checks must PASS.
 - `npm run images [-- --in photos --out public/images --update-menu]`: originals -> WebP hero
   (~1000) + `-600` thumb, transparency kept for cut-outs, size report (uses `sharp`, dev only)
 - `node scripts/screenshot.mjs [url] [outDir]`: headless screenshots (output is git-ignored)
@@ -139,6 +152,19 @@ then tell the user what to test on the tablet.
   ("cutout" | "photo"), `tint` {light, dark} (backdrop colour, applied via `--tint-l/-d`
   vars + `.tinted`), optional `hot` (steam effect, 3b). `ProductImage.tsx` renders both
   image types for thumbs and the hero.
+- **Menu source + sync** (`src/sync/`, phase 5a). `menu` in `src/data/menu.ts` is a live
+  binding swapped by `setActiveMenu(data, images)` (applies the branch filter, builds the
+  lookup map). `main.tsx` awaits `bootMenu()` (max 2.5 s) before the first render: stored
+  synced copy if valid, else bundled. `menuSync.ts` checks at start, every 30 min while idle
+  (deferred to the next idle reset if a guest is browsing) and on `online`; a new version is
+  validated (`validateMenu`, any error = rejected, last good copy kept), all its images are
+  stored (Cache API `kb-images-v1`, IndexedDB fallback on non-secure origins), then saved as
+  `pending` in IndexedDB `kb-menu`. It is applied **only** in the idle reset (`syncAtIdle()`
+  -> `Root` remounts `App`) or at the next launch. Synced images are shown via `blob:` URLs.
+  Remote sources implement `RemoteSource` (`remote.ts`). Debug overlay shows sync status.
+- Branch: `?branch=slug` is stored in localStorage `kb-branch` (`?branch=` clears it);
+  products with that slug in `hiddenInBranches` are hidden, with their recommendations, and
+  categories left empty only by hiding disappear.
 - One state source: `src/state/useMenuState.ts` (view = category | deals, query, selectedId,
   derived `list`). Stage, rail and sheet all read it; the selection always stays
   inside the current list. Selecting a product outside the list (recommendation) switches
