@@ -95,15 +95,7 @@ export const promoSaving = (p: Product) => (p.promo ? p.price - p.promo.price : 
 /** Price before options: promo price if the product is on promo. */
 export const basePrice = (p: Product) => (p.promo ? p.promo.price : p.price)
 
-/** 10000 -> "10rb", 12500 -> "12,5rb", 1250 -> "1,25rb". */
-export function formatPrice(rupiah: number) {
-  const rb = Math.round(rupiah) / 1000
-  const text = rb % 1 === 0 ? String(rb) : rb.toFixed(2).replace(/0+$/, '').replace('.', ',')
-  return `${text}rb`
-}
-
-/** "+3rb" for option chips; "" for free choices. */
-export const formatDelta = (rupiah: number) => (rupiah > 0 ? `+${formatPrice(rupiah)}` : '')
+export { formatDelta, formatPrice } from './format.ts'
 
 /** The app's own public/ folder as an absolute URL prefix. */
 export const appImageBase = () => new URL(import.meta.env.BASE_URL, window.location.href).href

@@ -10,7 +10,7 @@ import { defineConfig, loadEnv } from 'vite'
 // SystemJS fallback bundle for anything older. CSS baseline stays Chrome 80.
 // Guard: only VITE_* variables reach the browser. Refuse to build if one of them holds a
 // secret (sb_secret_... or a legacy service_role JWT): that key bypasses all security rules.
-function assertNoSecretsInBundle(mode: string) {
+export function assertNoSecretsInBundle(mode: string) {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   for (const [name, value] of Object.entries(env)) {
     let role = ''
@@ -37,7 +37,13 @@ export default defineConfig(({ mode }) => {
     ],
     build: {
       cssTarget: 'chrome80',
+      // Tablet menu only (index.html). The owner's /admin page is a SEPARATE build
+      // (vite.admin.config.ts -> dist/admin/): no shared chunks or polyfills, so none of its
+      // code or libraries (supabase-js, the WebP encoder) can reach the tablet. The dev server
+      // serves both pages (/ and /admin/).
     },
+    // The WebAssembly WebP encoder (admin only, Safari) loads its .wasm file by URL.
+    optimizeDeps: { exclude: ['@jsquash/webp'] },
     server: { host: true },
     preview: { host: true },
   }

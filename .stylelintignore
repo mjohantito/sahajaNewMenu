@@ -1,0 +1,3 @@
+# The owner's /admin page targets current Chrome and Safari only (not the tablet), so it is
+# not held to the Chrome 80 baseline in .stylelintrc.json.
+src/admin/

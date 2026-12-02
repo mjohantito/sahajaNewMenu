@@ -13,6 +13,7 @@ import './styles/tokens.css'
 import './styles/global.css'
 import App from './App.tsx'
 import { installKioskGuards } from './kiosk.ts'
+import { isPreviewUrl, startPreview } from './preview.ts'
 import { bootMenu, startSync } from './sync/menuSync.ts'
 
 installKioskGuards()
@@ -23,18 +24,27 @@ function Root() {
   return <App key={rev} onMenuChanged={() => setRev((r) => r + 1)} />
 }
 
-// Load the stored synced menu (if any) before the first render, but never wait long for it:
-// on any problem or after 2.5 s the bundled menu is shown.
-let rendered = false
-const render = () => {
-  if (rendered) return
-  rendered = true
+const mount = () =>
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <Root />
     </StrictMode>,
   )
-  startSync()
+
+function boot() {
+  // Load the stored synced menu (if any) before the first render, but never wait long for it:
+  // on any problem or after 2.5 s the bundled menu is shown.
+  let rendered = false
+  const render = () => {
+    if (rendered) return
+    rendered = true
+    mount()
+    startSync()
+  }
+  window.setTimeout(render, 2500)
+  bootMenu(() => !rendered).then(render, render)
 }
-window.setTimeout(render, 2500)
-bootMenu(() => !rendered).then(render, render)
+
+// Admin "Pratinjau" (/?pratinjau): the draft handed over by /admin; no sync, nothing stored.
+if (isPreviewUrl()) startPreview().then((ok) => (ok ? mount() : boot()))
+else boot()

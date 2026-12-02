@@ -1,16 +1,20 @@
 # Kedai Kopi Bersahaja: menu digital
 
 Explore-only menu for a landscape tablet (Huawei MatePad SE 11). Read-only, in Indonesian,
-works offline. No ordering, cart or backend.
+works offline. No ordering or cart. The owner edits the menu online at **`/admin`** (from a
+phone); tablets download each published version and keep working without internet.
 
 ## Run
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173 (also shown with a LAN address for the tablet)
-npm run build      # production build in dist/
+npm run build      # production build in dist/ (tablet menu + dist/admin/)
 npm run preview    # serve the production build
+npm test           # unit tests of the admin page's logic (no browser, no Supabase)
 ```
+
+The owner's editing page is at **http://localhost:5173/admin/** (see "Admin page" below).
 
 To open the dev server on the tablet, connect the tablet to the same Wi-Fi as this computer
 and open the "Network" URL that `npm run dev` prints (e.g. `http://192.168.1.20:5173`).
@@ -33,7 +37,9 @@ cashier.
 
 ## Editing the menu
 
-All content lives in **`src/data/menu.json`**. Edit it, save, and rebuild (`npm run build`).
+Day to day, the owner edits the menu at **`/admin`** (see "Admin page" below). This section is
+about **`src/data/menu.json`**: the menu built into the app (shown until a tablet has
+synced) and what `npm run seed` puts into a new Supabase project. Edit it, save, and rebuild (`npm run build`).
 While `npm run dev` is running, changes show up immediately.
 
 ```jsonc
@@ -205,6 +211,56 @@ category whose products are all hidden disappears. Codes are lowercase with dash
 source: a valid update, an invalid one, no internet, an interrupted photo download, branches
 and the 30-minute timer (shortened). It needs no Supabase account.
 
+## Admin page (`/admin`)
+
+The owner edits the menu at `https://<site>/admin/` (phone-friendly, in Indonesian). Nothing in
+the tablet menu links to it, and search engines are told to skip it (`noindex` meta tag and an
+`X-Robots-Tag` header in `vercel.json`). It is a separate page with its own build
+(`vite.admin.config.ts` -> `dist/admin/`), so none of its code reaches the tablet; it needs a
+current Chrome or Safari.
+
+- **Login:** e-mail + password (Supabase Auth). The session stays on the device until
+  "Keluar" (tab *Lainnya*). An account that is not on the owner allowlist sees "Belum ada
+  akses" (add it with the SQL under "Setting up a new project"). "Lupa kata sandi?" e-mails a
+  reset link that opens `/admin/` (needs the Auth URL settings below).
+- **Produk / Kategori:** add, edit, delete and reorder (arrows; "Atur urutan" in the product
+  list). Per product: photo, name, category, descriptions, price, promo on/off + promo price,
+  "Sajian panas" (steam), backdrop colours (light/dark, or "Ambil warna dari foto"), option
+  groups (pick one / pick several, price add-ons, default choice, "Salin dari produk lain"),
+  2–4 recommendations, and per-branch visibility ("Tampil di <cabang>", from the `branches`
+  table). Products with a problem are marked in the list.
+- **Photos:** picked from the phone's gallery or camera and converted in the browser like
+  `npm run images`: a PNG/WebP with transparency becomes a cut-out (empty border trimmed,
+  4% margin, transparency kept), anything else is centre-cropped to a square; hero ≤ 1000px
+  and thumb ≤ 600px WebP. Chrome encodes WebP itself; Safari can't, so a WebAssembly encoder
+  is loaded only there. Each upload gets a new name with a content hash
+  (`images/es-kopi-susu-3f9a1c0b7e-hero.webp` + `-thumb.webp`), so tablets never show an old
+  cached photo; the data stores only that relative path. iPhone HEIC photos are converted
+  to JPEG by Safari when picked; if a browser can't read a file, the page says so.
+- **Autosave:** every change is saved to the draft (`menu_draft`) about a second later. The
+  header shows "Tersimpan" / "Menyimpan…" / "Belum tersimpan" (retries every 5 s). If the
+  draft was saved from another device in the meantime, the page asks which version to keep.
+- **Pratinjau:** the draft inside the real tablet menu (`/?pratinjau`, drawn at 1280x800 and
+  scaled to fit), optionally as a branch sees it. Preview mode never syncs or stores anything,
+  so it can't affect a tablet.
+- **Terbitkan:** runs the shared validator (Indonesian messages, links to the product), checks
+  that every photo is in the bucket, lists what changes compared with the live version, asks
+  for confirmation and calls `publish_menu()` with an optional note. Errors block publishing;
+  warnings don't. Afterwards, photos no longer used by the draft or by any version in the
+  history are deleted (never ones uploaded in the last hour); *Lainnya* > "Periksa foto" does
+  the same on demand.
+- **Riwayat:** every version with date, author and an editable note; "Perubahan" shows what it
+  changed. "Terbitkan lagi" (rollback) publishes an older version's data as a new version;
+  "Salin ke draf" loads it into the draft for editing. *Lainnya* > "Buang perubahan draf"
+  resets the draft to the live version.
+
+### Auth URL settings (password reset links)
+
+In the Supabase dashboard, **Authentication > URL Configuration**: set **Site URL** to
+`https://<site>/admin/` and add the same URL under **Redirect URLs** (plus
+`http://localhost:5173/admin/` for development). Without this, "Lupa kata sandi?" links
+point at the wrong page. The local stack already has these in `supabase/config.toml`.
+
 ## Supabase backend
 
 The online menu lives in a Supabase project. Everything needed to recreate it is in
@@ -226,7 +282,10 @@ project: the app builds every URL from `VITE_SUPABASE_URL`.
 so the only accounts are the ones created in the dashboard. The function `publish_menu(menu,
 note)` publishes the next version number; tablets always use the highest published version.
 Rollback = publish an older version's data again (a new number); unpublishing a version makes
-tablets fall back to the newest still-published one.
+tablets fall back to the newest still-published one. Two helper functions (migration
+`…_admin_helpers.sql`): `ping()` (anyone, read-only: the newest published version number; used
+by the keep-alive below) and `menu_image_paths()` (owner only: every photo path used by the
+draft or any version; used by the photo cleanup).
 
 Image paths in the menu data are **relative** (`images/es-kopi-susu-hero.webp`): to `public/`
 for the menu built into the app, to the `menu-images` bucket for a published menu. The tablet
@@ -263,11 +322,13 @@ In the Supabase dashboard:
 4. **Project Settings > API Keys:** copy the publishable key; under "Secret keys" create one
    (or reveal the default) and copy it. **Project Settings > Data API:** copy the Project URL.
    Leave "public" in the exposed schemas (the default).
+5. **Authentication > URL Configuration:** Site URL and Redirect URLs = `https://<site>/admin/`
+   (see "Auth URL settings" above; can wait until the Vercel address exists, step 5d).
 
 On your computer:
 
-5. Fill in `.env.local` (table above).
-6. Apply the migrations with the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started):
+6. Fill in `.env.local` (table above).
+7. Apply the migrations with the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started):
    ```bash
    supabase login
    supabase link --project-ref <ref>     # <ref> = the part before .supabase.co; asks for the database password
@@ -275,18 +336,67 @@ On your computer:
    ```
    Without the CLI: open the dashboard's SQL Editor and run each file in
    `supabase/migrations/` in order (oldest first).
-7. Fill the project from the current `menu.json` and add the branches:
+8. Fill the project from the current `menu.json` and add the branches:
    ```bash
    npm run seed -- --branches "cabang-satu:Cabang Satu,cabang-dua:Cabang Dua"
    ```
    This uploads the images, publishes `menu.json` as version 1, makes it the admin draft, adds
    the branches and allowlists `OWNER_EMAIL`. Running it again changes nothing except
    re-uploading images (`--force` publishes `menu.json` as a new version).
-8. `npm run dev`, then hold the brand for 3 seconds: the debug box should show
+9. `npm run dev`, then hold the brand for 3 seconds: the debug box should show
    "sinkron: siap" or "terbaru" and, after 2 minutes idle, "menu: versi 1 (tersimpan)".
 
 To allow another e-mail to edit later, run this in the SQL Editor (and create the login as in
 step 3): `insert into public.admin_users (email) values ('nama@contoh.com');`
+
+### Keep-alive (free plan)
+
+**The risk:** a project on Supabase's free plan is **paused after about 7 days without
+activity**. Supabase e-mails the account owner a warning before pausing (check the spam
+folder of the e-mail that owns the Supabase account). A paused project
+keeps its data, but nothing can be read or saved until someone restores it in the dashboard
+(Project > "Restore project", a few minutes); after a long pause (90 days) it can no longer
+be restored from the dashboard. While paused, the tablets keep showing their stored menu (so
+guests notice nothing), but `/admin` can't log in or save and new versions don't reach the
+tablets. The tablets' own checks every 30 minutes count as activity while they are online, but
+don't rely on that (closed for a holiday, Wi-Fi down).
+
+**The keep-alive:** `.github/workflows/keep-alive.yml` calls `ping()` every 3 days with the
+publishable key (read-only; it can't change anything).
+
+Setup (once, in the GitHub repository):
+1. **Settings > Secrets and variables > Actions > New repository secret**:
+   `SUPABASE_URL` = the project URL (`https://<ref>.supabase.co`) and
+   `SUPABASE_PUBLISHABLE_KEY` = the publishable key (same values as the `VITE_` ones). Never
+   the secret key.
+2. **Actions** tab > "Supabase keep-alive" > **Run workflow**. It should finish green with
+   "Supabase is awake. Newest published menu version: N".
+
+If it stops running or fails (GitHub e-mails the repository owner when a scheduled run fails):
+- **Red run, "secrets are not set":** step 1 again (names must match exactly).
+- **Red run, HTTP 401/404:** wrong URL or key, or the project was moved (update both secrets).
+- **Red run, HTTP 5xx / timeouts 3 times:** the project is probably paused already: restore
+  it in the dashboard, then "Run workflow".
+- **No runs at all for a week:** GitHub **disables scheduled workflows after 60 days without
+  any commit** in a public repository (it shows a banner in the Actions tab, and e-mails a
+  warning first). Click "Enable workflow", or push any commit. Also check that Actions is not
+  disabled under Settings > Actions.
+- Scheduled runs can start up to an hour late; that's normal.
+
+When the project moves to another account (see "Moving to another Supabase project"),
+update both secrets.
+
+### Weekly backup routine
+
+Once a week (e.g. Monday morning), on the computer with `.env.local`:
+
+```bash
+npm run backup          # -> backups/<project>-<date>/ (menu versions, draft, branches, photos)
+```
+
+Keep the last few folders, and copy one to cloud storage now and then (`backups/` is
+git-ignored because it contains the owner's e-mail). Restoring is described below. A backup
+also protects against mistakes that a rollback can't fix (e.g. deleted photos).
 
 ### Backup and restore
 
@@ -311,7 +421,7 @@ Login accounts are not part of a backup (Supabase does not export passwords).
 ### Moving to another Supabase project (e.g. the client's account)
 
 1. **Backup the current project:** `npm run backup`.
-2. **Set up the new project:** steps 1–4 of "Setting up a new project" in the new account,
+2. **Set up the new project:** steps 1–5 of "Setting up a new project" in the new account,
    including creating the owner login (step 3) with the **same e-mail**. Passwords can't be
    copied, so the owner sets a new one.
 3. **Env file for the new project:** copy `.env.example` to `.env.client` (git-ignored) and
@@ -347,3 +457,15 @@ With Docker running, `supabase start` runs a local copy of Supabase with these m
 local database and checks the migrations, the row-level security rules (as a tablet, as a
 logged-in stranger and as the owner), seed, backup → wipe → restore, and a tablet syncing
 from it. It never touches a hosted project. `supabase stop` shuts it down.
+
+### Tests
+
+| Command | Needs | Checks |
+|---|---|---|
+| `npm test` | nothing | admin logic: validator rules with Indonesian messages, hashed photo names (SHA-256 vs Node's), draft editing, change summary, photo maths |
+| `node scripts/supabase-test.mjs` | `supabase start` | migrations, row-level security (tablet / logged-in stranger / owner, incl. `ping()` and the admin's own calls refused for a non-owner), the admin data layer (autosave conflicts, publish, rollback, hashed upload, photo cleanup), backup → restore, tablet sync |
+| `node scripts/admin-e2e.mjs` | `supabase start` | `/admin` in Chrome: non-owner message, autosave, cut-out + photo upload (incl. Safari's WebAssembly path), Pratinjau, Terbitkan, rollback, logout; saves phone/laptop screenshots to `screenshots/admin/` |
+
+Both Supabase scripts reset the LOCAL database first. If `supabase start` fails to pull a
+`postgrest` image after `supabase link`, the CLI is using the hosted project's version
+(`supabase/.temp/rest-version`); move that file aside while working locally.

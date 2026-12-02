@@ -38,3 +38,8 @@ export function currentBranch(): string | null {
   cached = stored && SLUG.test(stored) ? stored : null
   return cached
 }
+
+/** Preview only: show the menu as `slug` sees it, for this page load, without storing it. */
+export function setBranchOverride(slug: string | null) {
+  cached = slug && SLUG.test(slug) ? slug : null
+}

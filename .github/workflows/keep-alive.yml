@@ -1,0 +1,44 @@
+# Keeps the free Supabase project from being paused for inactivity (free projects pause after
+# about a week without use). Every 3 days it calls the read-only database function ping()
+# with the publishable key. Setup and troubleshooting: README, "Keep-alive (free plan)".
+#
+# Repository secrets (Settings > Secrets and variables > Actions > New repository secret):
+#   SUPABASE_URL              https://<ref>.supabase.co   (same as VITE_SUPABASE_URL)
+#   SUPABASE_PUBLISHABLE_KEY  sb_publishable_...          (same as VITE_SUPABASE_PUBLISHABLE_KEY)
+# Never put the secret key here: ping() needs only the publishable one.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: '17 2 */3 * *' # 02:17 UTC (09:17 WIB) on day 1, 4, 7, ... of each month
+  workflow_dispatch: # "Run workflow" button, for testing
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call ping()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::Repository secrets SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are not set (see README, Keep-alive)."
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            body=$(curl -sS --max-time 30 -w '\n%{http_code}' -X POST "${SUPABASE_URL%/}/rest/v1/rpc/ping" \
+              -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H "Content-Type: application/json" -d '{}') || body=$'\n000'
+            code=$(printf '%s' "$body" | tail -n1)
+            if [ "$code" = "200" ]; then
+              echo "Supabase is awake. Newest published menu version: $(printf '%s' "$body" | head -n1)"
+              exit 0
+            fi
+            echo "Attempt $attempt: HTTP $code $(printf '%s' "$body" | head -n1)"
+            sleep 20
+          done
+          echo "::error::ping() failed 3 times. Is the project paused (restore it in the Supabase dashboard) or the key/URL wrong?"
+          exit 1

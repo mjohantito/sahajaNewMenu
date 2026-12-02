@@ -34,9 +34,12 @@ try {
 
 // ---------- JS/TS source APIs ----------
 console.log(`JS   (eslint-plugin-compat, ${browsers.join(', ')})`)
+// src/admin is the owner's /admin page (current Chrome and Safari only, never on the
+// tablet), so it is not held to the Chrome 80 baseline. Same for CSS: see .stylelintignore.
 const walk = (dir) =>
   readdirSync(dir).flatMap((f) => {
     const p = join(dir, f)
+    if (p === join('src', 'admin')) return []
     return statSync(p).isDirectory() ? walk(p) : /\.(tsx?|jsx?)$/.test(f) ? [p] : []
   })
 

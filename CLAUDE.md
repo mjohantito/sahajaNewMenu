@@ -103,7 +103,7 @@ Work in phases and **stop after each one** for the user to review on the tablet:
 5. Online menu + offline PWA (replaces the Capacitor plan): stop after each step.
    - 5a. Data layer: shared validator, MenuSource (bundled + synced copy), sync, branches. (done)
    - 5b. Supabase backend: migrations, RLS, storage bucket, seed, backup/restore, docs. (done)
-   - 5c. `/admin` (Indonesian, phone-friendly, lazy-loaded): drafts, photo upload, publish, history.
+   - 5c. `/admin` (Indonesian, phone-friendly, separate build): drafts, photo upload, publish, history. (done)
    - 5d. vite-plugin-pwa, manifest, wake lock, offline test, Vercel + tablet setup README.
 
 **Testing caveat:** the user currently tests on an **iPad Air 5 (modern Safari)**, not the
@@ -118,7 +118,12 @@ then tell the user what to test on the tablet.
 ## Commands
 
 - `npm run dev`: dev server (exposed on the LAN so the tablet can open it)
-- `npm run build` / `npm run preview`: production build / serve it. The build runs
+- `npm test`: admin logic unit tests (`scripts/admin-unit.test.mjs`, node:test, imports the TS directly)
+- `node scripts/admin-e2e.mjs [outDir]`: LOCAL stack only: `/admin` in Chrome (non-owner, autosave,
+  uploads incl. the Safari WASM path, Pratinjau, publish, rollback, logout) + phone/laptop
+  screenshots in `screenshots/admin/`. All checks must PASS.
+- `npm run build` / `npm run preview`: production build / serve it. The build also runs
+  `vite build --config vite.admin.config.ts` (admin -> `dist/admin/`, modern only, no shared chunks). The build runs
   `scripts/check-compat.mjs` before (stylelint + `stylelint-no-unsupported-browser-features`,
   and `eslint-plugin-compat` on Oxc-stripped TS/TSX) and `--dist` after (es-check: modern
   bundle <= ES2018 / Chrome 64+, legacy <= ES2018). Baseline = `browserslist` in package.json (`chrome >= 80`).
@@ -228,6 +233,21 @@ then tell the user what to test on the tablet.
   - Float (5 s, -6px) on the active image and steam (`hot: true`) are CSS keyframes on
     transform/opacity, paused via `.stage.is-dragging` / `.app.is-overlay-open` (the pause
     selectors must out-rank the `animation` shorthand), off with prefers-reduced-motion.
+- **Admin (5c).** `admin/index.html` + `src/admin/` is a SEPARATE Vite build
+  (`vite.admin.config.ts`): never import admin code (or supabase-js) from tablet code, and never
+  add it to `vite.config.ts` inputs (plugin-legacy would share the polyfills chunk). The admin
+  is exempt from the Chrome 80 checks (`.stylelintignore`, `check-compat.mjs` skips
+  `src/admin`); it targets current Chrome/Safari. Pure, Node-testable logic lives in
+  `src/admin/lib/*.ts` (erasable TS, `.ts` imports, no DOM): `api.ts` (all Supabase calls, client
+  passed in), `draft.ts`, `diff.ts`, `checks.ts`, `photoNames.ts` (pure-JS SHA-256: no
+  crypto.subtle on LAN http), `imageMath.ts`; `photo.ts` is the canvas pipeline (WASM WebP
+  fallback for Safari). Hash routes (`#/produk/<id>`…); `ProductEdit` is keyed by id.
+  Autosave: `useDraft.ts` (0.8 s debounce, `updated_at` conflict check). Helper SQL:
+  `ping()` (anon keep-alive, `.github/workflows/keep-alive.yml`) and `menu_image_paths()`.
+- **Pratinjau** (`src/preview.ts`): `/?pratinjau` reads the draft from localStorage
+  `kb-preview` (`src/previewHandoff.ts`, import-free), no sync, no storage, branch override
+  in memory only. Parsed with `Response.json()`: a `JSON.parse` in tablet code adds ~4 KB of
+  core-js polyfill to the tablet's polyfills chunk.
 - Idle reset (`useIdleReset.ts`): 2 min without pointer/touch/key; `?idle=N` = N seconds for
   testing. Resets menu state, options, search, overlays, rail + sheet scroll (via `resetKey`);
   keeps the theme.
