@@ -18,8 +18,8 @@ export type Issue = {
 }
 export type ValidateOptions = {
   /**
-   * Checks that a local image path exists (the CLI passes a file-system check). Absolute
-   * http(s) URLs are never passed here; the runtime verifies those by downloading them.
+   * Checks that an image path exists (the CLI checks public/). The runtime passes nothing:
+   * it verifies images by downloading them before a version counts as ready.
    */
   imageExists?: (path: string) => boolean
 }
@@ -39,12 +39,14 @@ const isStr = (v: unknown): v is string => typeof v === 'string' && v.trim().len
 const isRupiah = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
 const q = (v: unknown) => `"${String(v)}"`
 
-export const isRemoteUrl = (path: string) => /^https?:\/\//i.test(path)
-/** Image paths: an http(s) URL, or a path relative to public/ (no "..", no other scheme). */
-function isSafeImagePath(path: string) {
-  if (isRemoteUrl(path)) return !/[\s"'<>]/.test(path)
-  return /^\/?[A-Za-z0-9_][A-Za-z0-9_\-./]*$/.test(path) && path.indexOf('..') === -1
-}
+/**
+ * Image paths are always RELATIVE (e.g. "images/es-kopi-susu-hero.webp"): to public/ for the
+ * bundled menu, to the photo bucket for a published one. Full URLs are built at runtime from
+ * the configured project, so the data moves between Supabase projects unchanged.
+ */
+const isUrl = (path: string) => /^[a-z][a-z0-9+.-]*:|^\/\//i.test(path)
+const isSafeImagePath = (path: string) =>
+  /^[A-Za-z0-9_][A-Za-z0-9_\-./]*$/.test(path) && path.indexOf('..') === -1 && path.indexOf('//') === -1
 
 export function validateMenu(data: unknown, opts: ValidateOptions = {}): ValidationResult {
   const errors: Issue[] = []
@@ -156,11 +158,15 @@ export function validateMenu(data: unknown, opts: ValidateOptions = {}): Validat
         continue
       }
       const label = k === 'image' ? 'foto' : 'foto kecil'
-      if (!isStr(v) || !isSafeImagePath(v)) {
-        e(t(`${k} is not a valid image path or URL`, `alamat ${label} tidak valid`))
+      if (isStr(v) && isUrl(v)) {
+        e(t(`${k} must be a relative path like "images/x.webp", not a URL`, `alamat ${label} harus berupa nama file, bukan alamat web`))
         continue
       }
-      if (!isRemoteUrl(v) && opts.imageExists && !opts.imageExists(v))
+      if (!isStr(v) || !isSafeImagePath(v)) {
+        e(t(`${k} is not a valid image path`, `alamat ${label} tidak valid`))
+        continue
+      }
+      if (opts.imageExists && !opts.imageExists(v))
         e(t(`${k} file not found: public/${v.replace(/^\//, '')}`, `file ${label} tidak ditemukan`))
     }
     if (p.imageType !== undefined && p.imageType !== 'cutout' && p.imageType !== 'photo')

@@ -8,14 +8,18 @@
 //           download leaves no pending record; the next check resumes and skips the images
 //           already stored.
 //  Apply    only at the idle reset (App remounts with the new menu), or at the next launch.
-import { absoluteImageUrl, setActiveMenu } from '../data/menu.ts'
+import { absoluteImageUrl, appImageBase, setActiveMenu } from '../data/menu.ts'
 import type { Menu } from '../data/types.ts'
 import { formatIssue, validateMenu } from '../data/validate.ts'
 import { currentBranch } from './branch.ts'
 import { createRemote, fetchWithTimeout, type RemoteSource } from './remote.ts'
 import { imageStore, kvDel, kvGet, kvSet, persistState, requestPersistentStorage } from './storage.ts'
 
-type Stored = { version: number; data: Menu; savedAt: number }
+/**
+ * A stored copy remembers where it came from: `source` (project URL) and `imageBase`
+ * (where its relative image paths live). Images are stored under their absolute URL.
+ */
+type Stored = { version: number; data: Menu; savedAt: number; source?: string; imageBase?: string }
 type Prepared = { stored: Stored; images: Record<string, string> }
 
 export type SyncState = 'belum' | 'nonaktif' | 'memeriksa' | 'mengunduh' | 'terbaru' | 'siap' | 'ditolak' | 'offline' | 'gagal'
@@ -57,12 +61,15 @@ export function getSyncStatus() {
   }
 }
 
+const baseOf = (s: Stored) => s.imageBase || appImageBase()
+
 /** Every image the menu needs, as absolute URLs (all branches, so a branch change needs no download). */
-function imageUrls(data: Menu): string[] {
+function imageUrls(s: Stored): string[] {
+  const base = baseOf(s)
   const set = new Set<string>()
-  for (const p of data.products) {
-    set.add(absoluteImageUrl(p.image))
-    if (p.thumb) set.add(absoluteImageUrl(p.thumb))
+  for (const p of s.data.products) {
+    set.add(absoluteImageUrl(p.image, base))
+    if (p.thumb) set.add(absoluteImageUrl(p.thumb, base))
   }
   return Array.from(set)
 }
@@ -96,7 +103,7 @@ async function prepare(stored: Stored): Promise<Prepared> {
   const store = imageStore()
   const images: Record<string, string> = {}
   try {
-    for (const url of imageUrls(stored.data)) {
+    for (const url of imageUrls(stored)) {
       const blob = await store.get(url)
       if (!blob) throw new Error(`foto belum tersimpan: ${url}`)
       images[url] = URL.createObjectURL(blob)
@@ -117,7 +124,7 @@ const revoke = (images: Record<string, string>, delay = 0) => {
 
 function activate(prep: Prepared) {
   const old = current
-  setActiveMenu(prep.stored.data, prep.images)
+  setActiveMenu(prep.stored.data, prep.images, baseOf(prep.stored))
   current = prep
   status.version = prep.stored.version
   if (old) revoke(old.images, 10000)
@@ -161,8 +168,11 @@ async function runCheck(reason: string) {
   setState('memeriksa')
   const latest = await remote.latestVersion()
   if (latest === null) return setState('terbaru', 'belum ada menu yang diterbitkan')
-  const have = prepared ? prepared.stored.version : status.version
-  if (latest === have) return setState(prepared ? 'siap' : 'terbaru', `versi ${have}`)
+  // Same version from the same source = nothing to do. After a move to another Supabase
+  // project the source differs, so the tablet re-downloads even if the number is equal.
+  const have = prepared ? prepared.stored : current ? current.stored : null
+  if (have && latest === have.version && have.source === remote.id)
+    return setState(prepared ? 'siap' : 'terbaru', `versi ${have.version}`)
   if (status.rejected && status.rejected.version === latest)
     return setState('ditolak', `versi ${latest} tidak lolos pemeriksaan; tetap memakai versi ${status.version}`)
 
@@ -173,8 +183,14 @@ async function runCheck(reason: string) {
     return setState('ditolak', `versi ${snap.version} tidak lolos pemeriksaan; tetap memakai versi ${status.version}`)
   }
   setState('mengunduh', `versi ${snap.version}`)
-  const stored: Stored = { version: snap.version, data: snap.data as Menu, savedAt: Date.now() }
-  await downloadImages(imageUrls(stored.data))
+  const stored: Stored = {
+    version: snap.version,
+    data: snap.data as Menu,
+    savedAt: Date.now(),
+    source: remote.id,
+    imageBase: remote.imageBase,
+  }
+  await downloadImages(imageUrls(stored))
   const prep = await prepare(stored)
   await kvSet('pending', stored)
   if (prepared) revoke(prepared.images)
@@ -199,7 +215,7 @@ export function checkNow(reason = 'manual'): Promise<void> {
 /** Deletes stored images no longer used by the current menu. */
 async function cleanImages() {
   if (!current || running) return
-  const keep = new Set(imageUrls(current.stored.data))
+  const keep = new Set(imageUrls(current.stored))
   const store = imageStore()
   for (const url of await store.keys()) if (!keep.has(url)) await store.remove(url)
 }

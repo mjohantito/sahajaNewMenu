@@ -46,7 +46,9 @@ function makeRemote() {
     })
   return r
 }
-const img = (name) => `https://remote.test/img/${name}`
+// Menu data holds relative paths; the fake remote serves them next to menu.json.
+const path = (name) => `images/${name}`
+const img = (name) => `https://remote.test/images/${name}`
 
 function v2() {
   const data = clone(MENU)
@@ -56,7 +58,7 @@ function v2() {
   ]
   const eks = data.products.find((p) => p.id === 'es-kopi-susu')
   eks.name = 'Es Kopi Susu Spesial'
-  eks.image = img('eks-v2.svg')
+  eks.image = path('eks-v2.svg')
   data.products.find((p) => p.id === 'americano').hiddenInBranches = ['cabang-dua']
   for (const p of data.products) if (p.categoryId === 'snack') p.hiddenInBranches = ['cabang-dua']
   return { version: 2, data }
@@ -118,7 +120,7 @@ check((await activeName(page)) === 'Es Kopi Susu Spesial' && s.version === 2 && 
 check((await heroSrc(page)).startsWith('blob:'), 'hero image comes from device storage (blob: URL)')
 await sleep(500)
 const urls = await cachedUrls(page)
-check(urls.includes(img('eks-v2.svg')) && !urls.some((u) => u.endsWith('/images/es-kopi-susu.svg')), `old unused image removed from the image cache (${urls.length} stored)`)
+check(urls.includes(img('eks-v2.svg')) && urls.every((u) => u.startsWith('https://remote.test/images/')), `relative paths resolved against the source; all ${urls.length} images stored`)
 await page.close()
 
 // A2. restart while the remote is unreachable -> stored v2, images from storage
@@ -160,8 +162,8 @@ check((await activeName(page)) === 'Es Kopi Susu Spesial' && (await status(page)
 // A5. interrupted image download -> nothing pending; the retry fetches only what is missing
 const v4 = v2()
 v4.version = 4
-v4.data.products.find((p) => p.id === 'americano').image = img('americano-v4.svg')
-v4.data.products.find((p) => p.id === 'cappuccino').image = img('cappuccino-v4.svg')
+v4.data.products.find((p) => p.id === 'americano').image = path('americano-v4.svg')
+v4.data.products.find((p) => p.id === 'cappuccino').image = path('cappuccino-v4.svg')
 remote.doc = v4
 remote.failImages.add('cappuccino-v4.svg')
 await syncNow(page)
@@ -179,9 +181,59 @@ remote.down = true
 page = await open(ctx, q())
 s = await status(page)
 check(s.version === 4 && s.pendingVersion === null, `pending v4 applied at the next launch (v${s.version})`)
-await page.close()
+
+// A7. next version drops an image -> it is removed from the image cache after applying
+const v5 = clone(v4)
+v5.version = 5
+v5.data.products.find((p) => p.id === 'americano').image = 'images/americano.svg'
 remote.down = false
+remote.doc = v5
+await syncNow(page)
+await sleep(3600)
+await sleep(500)
+const after = await cachedUrls(page)
+check((await status(page)).version === 5 && !after.includes(img('americano-v4.svg')) && after.includes(img('cappuccino-v4.svg')), `unused image removed after applying v5 (${after.length} stored)`)
+
+// A8. an absolute image URL is rejected (data must stay portable between projects)
+const v6 = clone(v5)
+v6.version = 6
+v6.data.products[0].image = 'https://abcd.supabase.co/storage/v1/object/public/menu-images/images/x.webp'
+remote.doc = v6
+await syncNow(page)
+s = await status(page)
+check(s.state === 'ditolak' && /bukan alamat web/.test(s.rejected.errors.join()), `absolute image URL rejected (${s.rejected && s.rejected.errors[0]})`)
+await page.close()
 await ctx.close()
+
+// A9. the tablet moves to another source (new Supabase project): same version number, but it
+// re-downloads from the new source and switches at the idle reset
+{
+  const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true })
+  const r = makeRemote()
+  await r.install(c)
+  await c.route('https://new-project.test/**', (route) => {
+    const url = route.request().url()
+    r.hits[url] = (r.hits[url] || 0) + 1
+    if (url.endsWith('menu.json')) {
+      const d = v2()
+      d.data.products[0].name = 'Dari Proyek Baru'
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) })
+    }
+    return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg('#2e7155') })
+  })
+  r.doc = v2()
+  let p = await open(c, q())
+  await waitFor(p, (st) => st.pendingVersion === 2)
+  await sleep(3600)
+  await p.close()
+  p = await open(c, `?remote=${encodeURIComponent('https://new-project.test/menu.json')}&idle=3`)
+  check((await activeName(p)) === 'Es Kopi Susu Spesial', 'after the move: old copy still shown (works offline)')
+  const st = await waitFor(p, (x) => x.pendingVersion === 2)
+  await sleep(3600)
+  check(st.pendingVersion === 2 && (await activeName(p)) === 'Dari Proyek Baru', 'same version number from the new source is downloaded and applied at idle')
+  check((await heroSrc(p)).startsWith('blob:') && (r.hits['https://new-project.test/images/eks-v2.svg'] || 0) === 1, 'images re-downloaded from the new source')
+  await c.close()
+}
 
 // ======================================================================================
 // B. Branch: products hidden in "cabang-dua" (Americano + every snack)
@@ -239,7 +291,8 @@ await ctx.close()
   const c = await browser.newContext({ viewport: { width: 1280, height: 800 } })
   const p = await open(c, '')
   const st = await status(p)
-  check(st.state === 'nonaktif' && st.source === 'bawaan', `no remote configured: ${st.state}, ${st.source}`)
+  if (st.remote === 'supabase') console.log('SKIP  no-remote check (.env.local configures Supabase)')
+  else check(st.state === 'nonaktif' && st.source === 'bawaan', `no remote configured: ${st.state}, ${st.source}`)
   await c.close()
 }
 

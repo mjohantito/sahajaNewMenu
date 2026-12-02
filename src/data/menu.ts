@@ -14,6 +14,8 @@ export let menu: Menu = bundledMenu
 let byId = new Map<string, Product>()
 /** Absolute image URL -> blob: URL of the locally stored copy (synced menus). */
 let localImages: Record<string, string> = {}
+/** Where the active menu's relative image paths live (the app itself for the bundled menu). */
+let imageBase = ''
 
 /** Fill optional lists so the UI never meets `undefined` (synced data may omit them). */
 function normalizeProduct(p: Product): Product {
@@ -65,13 +67,17 @@ function devPromoOverride(m: Menu): Menu {
   }
 }
 
-/** Puts a (validated) menu on screen for this tablet's branch. */
-export function setActiveMenu(data: Menu, images: Record<string, string> = {}) {
+/**
+ * Puts a (validated) menu on screen for this tablet's branch. `base` is the URL prefix of
+ * its images (the photo bucket for a published menu); default = the app's own public/.
+ */
+export function setActiveMenu(data: Menu, images: Record<string, string> = {}, base = '') {
   let m = forBranch(data, currentBranch())
   if (import.meta.env.DEV) m = devPromoOverride(m)
   menu = m
   byId = new Map(m.products.map((p) => [p.id, p]))
   localImages = images
+  imageBase = base
 }
 
 setActiveMenu(bundledMenu)
@@ -99,12 +105,13 @@ export function formatPrice(rupiah: number) {
 /** "+3rb" for option chips; "" for free choices. */
 export const formatDelta = (rupiah: number) => (rupiah > 0 ? `+${formatPrice(rupiah)}` : '')
 
-/** Absolute URL of an image path from the menu (relative to public/, or already a URL). */
-export const absoluteImageUrl = (path: string) =>
-  /^https?:\/\//i.test(path) ? path : new URL(import.meta.env.BASE_URL + path.replace(/^\//, ''), window.location.href).href
+/** The app's own public/ folder as an absolute URL prefix. */
+export const appImageBase = () => new URL(import.meta.env.BASE_URL, window.location.href).href
+/** Absolute URL of a relative image path, under `base` (default: the app's public/). */
+export const absoluteImageUrl = (path: string, base = '') => (base || appImageBase()) + path.replace(/^\//, '')
 /** The stored local copy when the menu came from a sync, else the normal URL. */
 const asset = (path: string) => {
-  const abs = absoluteImageUrl(path)
+  const abs = absoluteImageUrl(path, imageBase)
   return localImages[abs] || abs
 }
 /** Hero image (large). */

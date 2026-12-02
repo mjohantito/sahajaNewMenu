@@ -7,6 +7,9 @@
     "dev": "vite",
     "validate": "node scripts/validate-menu.mjs",
     "images": "node scripts/images.mjs",
+    "seed": "node scripts/seed.mjs",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/restore.mjs",
     "check:compat": "node scripts/check-compat.mjs",
     "build": "node scripts/validate-menu.mjs && node scripts/check-compat.mjs && tsc -b && vite build && node scripts/check-compat.mjs --dist",
     "lint": "oxlint",
@@ -15,6 +18,7 @@
   "dependencies": {
     "@fontsource/eb-garamond": "^5.3.0",
     "@fontsource/plus-jakarta-sans": "^5.3.0",
+    "@supabase/supabase-js": "^2.120.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

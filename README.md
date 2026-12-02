@@ -204,3 +204,146 @@ category whose products are all hidden disappears. Codes are lowercase with dash
 `node scripts/sync-test.mjs` (with `npm run dev` running) runs the sync against a fake online
 source: a valid update, an invalid one, no internet, an interrupted photo download, branches
 and the 30-minute timer (shortened). It needs no Supabase account.
+
+## Supabase backend
+
+The online menu lives in a Supabase project. Everything needed to recreate it is in
+`supabase/migrations/` (tables, row-level security, the photo bucket and its rules), so a new
+project is set up by applying those files. Nothing in the code or data names a specific
+project: the app builds every URL from `VITE_SUPABASE_URL`.
+
+### What is stored
+
+| Table / bucket | What | Who can read | Who can write |
+|---|---|---|---|
+| `menu_versions` | one row per "Terbitkan": `version`, `data` (the menu JSON), `published`, `note`, `created_at`, `created_by` | anyone: published rows only; the owner: all | the owner: new versions, and `published` / `note` only (history can't be edited or deleted) |
+| `menu_draft` | the menu being edited in `/admin` (one row) | the owner | the owner |
+| `branches` | `slug` (e.g. `cabang-dua`), `label`, `sort` | anyone | the owner |
+| `admin_users` | e-mail addresses allowed to edit (the owner) | nobody through the API | SQL editor / `npm run seed` / `npm run restore` |
+| bucket `menu-images` | photos, public; max 2 MB; WebP/PNG/JPEG/SVG | anyone (public URL) | the owner |
+
+"The owner" = logged in with an e-mail that is in `admin_users`. Public sign-ups are disabled,
+so the only accounts are the ones created in the dashboard. The function `publish_menu(menu,
+note)` publishes the next version number; tablets always use the highest published version.
+Rollback = publish an older version's data again (a new number); unpublishing a version makes
+tablets fall back to the newest still-published one.
+
+Image paths in the menu data are **relative** (`images/es-kopi-susu-hero.webp`): to `public/`
+for the menu built into the app, to the `menu-images` bucket for a published menu. The tablet
+turns them into `<VITE_SUPABASE_URL>/storage/v1/object/public/menu-images/<path>`. Full URLs
+are refused by the validator, so the data moves between projects unchanged.
+
+### Environment variables
+
+Copy `.env.example` to **`.env.local`** (git-ignored) and fill it in. Never commit it.
+
+| Variable | Where to find it | Used by |
+|---|---|---|
+| `VITE_SUPABASE_URL` | Project Settings > Data API > Project URL (`https://<ref>.supabase.co`) | the app (also set in Vercel) |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Project Settings > API Keys > Publishable key (`sb_publishable_…`; a legacy `anon` key also works) | the app (also set in Vercel) |
+| `SUPABASE_SECRET_KEY` | Project Settings > API Keys > Secret keys (`sb_secret_…`; a legacy `service_role` key also works) | `npm run seed / backup / restore` only. **Never** in Vercel, never with a `VITE_` prefix |
+| `OWNER_EMAIL` | the owner's login e-mail | `npm run seed` (adds it to the allowlist) |
+
+`VITE_` values are built into the app and visible to anyone, which is fine for the URL and the
+publishable key (row-level security limits them to reading published menus). The build stops
+if a `VITE_` variable holds a secret key. Without the two `VITE_` variables the app simply
+uses its built-in menu. **Vite builds the values into the app**, so after changing them in
+Vercel you must redeploy.
+
+### Setting up a new project
+
+In the Supabase dashboard:
+
+1. **New project.** Region: Southeast Asia (Singapore), the closest to Indonesia. Keep the
+   database password somewhere safe (needed for `supabase link`).
+2. **Authentication > Sign In / Providers:** turn **off** "Allow new users to sign up".
+   Leave the Email provider on.
+3. **Authentication > Users > Add user > Create new user:** the owner's e-mail and a
+   password, with **Auto Confirm User** ticked.
+4. **Project Settings > API Keys:** copy the publishable key; under "Secret keys" create one
+   (or reveal the default) and copy it. **Project Settings > Data API:** copy the Project URL.
+   Leave "public" in the exposed schemas (the default).
+
+On your computer:
+
+5. Fill in `.env.local` (table above).
+6. Apply the migrations with the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started):
+   ```bash
+   supabase login
+   supabase link --project-ref <ref>     # <ref> = the part before .supabase.co; asks for the database password
+   supabase db push                      # applies supabase/migrations in order
+   ```
+   Without the CLI: open the dashboard's SQL Editor and run each file in
+   `supabase/migrations/` in order (oldest first).
+7. Fill the project from the current `menu.json` and add the branches:
+   ```bash
+   npm run seed -- --branches "cabang-satu:Cabang Satu,cabang-dua:Cabang Dua"
+   ```
+   This uploads the images, publishes `menu.json` as version 1, makes it the admin draft, adds
+   the branches and allowlists `OWNER_EMAIL`. Running it again changes nothing except
+   re-uploading images (`--force` publishes `menu.json` as a new version).
+8. `npm run dev`, then hold the brand for 3 seconds: the debug box should show
+   "sinkron: siap" or "terbaru" and, after 2 minutes idle, "menu: versi 1 (tersimpan)".
+
+To allow another e-mail to edit later, run this in the SQL Editor (and create the login as in
+step 3): `insert into public.admin_users (email) values ('nama@contoh.com');`
+
+### Backup and restore
+
+```bash
+npm run backup                                    # -> backups/<project>-<date>/
+npm run restore -- backups/<folder> --env .env.client
+```
+
+`npm run backup` saves every menu version, the draft, the branches and the owner allowlist to
+`db.json`, and every file of the photo bucket to `storage/`, in `backups/` (git-ignored: it
+contains the owner's e-mail). It warns if a version points at a photo that is missing.
+
+`npm run restore` puts such a folder into another project whose migrations are already
+applied: photos first, then branches, allowlist, versions (same numbers) and the draft. It
+reads the target from the env file given with `--env` (or `--url` / `--secret-key` /
+`--publishable-key`), refuses a project that already has versions, or the project the backup
+came from, unless `--force`. With the publishable key it finishes by checking what a
+tablet will see: the latest published version and that each of its photos is public.
+
+Login accounts are not part of a backup (Supabase does not export passwords).
+
+### Moving to another Supabase project (e.g. the client's account)
+
+1. **Backup the current project:** `npm run backup`.
+2. **Set up the new project:** steps 1–4 of "Setting up a new project" in the new account,
+   including creating the owner login (step 3) with the **same e-mail**. Passwords can't be
+   copied, so the owner sets a new one.
+3. **Env file for the new project:** copy `.env.example` to `.env.client` (git-ignored) and
+   fill in the new URL, publishable key and secret key.
+4. **Apply the migrations to it:** `supabase link --project-ref <new-ref>` then
+   `supabase db push`.
+5. **Restore:** `npm run restore -- backups/<folder> --env .env.client`. The owner allowlist
+   comes with it; if the owner's e-mail changes, add the new one with the SQL above.
+6. **Point the app at it:** in Vercel, Project Settings > Environment Variables, replace
+   `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (Production and Preview), then
+   **redeploy** (the values are built in). If the Vercel project moves to the client's
+   account too, create it there from the repository with the same two variables and move the
+   domain. Make `.env.client` your `.env.local` from then on.
+7. **Check:** log in to `/admin` with the owner account; on a tablet, hold the brand for 3
+   seconds and wait for the new version (below).
+8. Keep the old project until both tablets show the new source, then pause or delete it.
+
+**What happens to installed tablets:**
+- **Same web address (recommended: use a custom domain from the start):** nothing to do on
+  the tablets. They pick up the redeployed app (step 5d), keep showing their stored menu,
+  download the latest published menu and all its photos from the new project, even if the
+  version number is the same, and switch at the next idle reset. If the download fails they
+  keep the old menu and retry.
+- **Different web address** (e.g. a new `*.vercel.app` name): an installed app belongs to its
+  address, so each tablet must open the new address once with `?branch=<code>` and be
+  installed again (see 5d); the old one can be removed. Until its first sync it shows the
+  menu built into the app.
+
+### Local Supabase (for development and tests)
+
+With Docker running, `supabase start` runs a local copy of Supabase with these migrations
+(sign-ups off, see `supabase/config.toml`). `node scripts/supabase-test.mjs` resets that
+local database and checks the migrations, the row-level security rules (as a tablet, as a
+logged-in stranger and as the owner), seed, backup → wipe → restore, and a tablet syncing
+from it. It never touches a hosted project. `supabase stop` shuts it down.

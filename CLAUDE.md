@@ -102,7 +102,7 @@ Work in phases and **stop after each one** for the user to review on the tablet:
    content checklist (README), DEALS polish, dark mode, empty states. (done)
 5. Online menu + offline PWA (replaces the Capacitor plan): stop after each step.
    - 5a. Data layer: shared validator, MenuSource (bundled + synced copy), sync, branches. (done)
-   - 5b. Supabase backend: migrations, RLS, storage bucket, seed, env setup docs.
+   - 5b. Supabase backend: migrations, RLS, storage bucket, seed, backup/restore, docs. (done)
    - 5c. `/admin` (Indonesian, phone-friendly, lazy-loaded): drafts, photo upload, publish, history.
    - 5d. vite-plugin-pwa, manifest, wake lock, offline test, Vercel + tablet setup README.
 
@@ -128,6 +128,12 @@ then tell the user what to test on the tablet.
 - `npm run check:compat`: the source part of the check on its own
 - `npm run validate [-- file]`: menu.json checks (errors stop `npm run build`; see README).
   Rules live in `src/data/validate.ts` (shared with admin + runtime; messages in en + id).
+- `npm run seed [-- --branches "slug:Label,..."] [--env file] [--force]`: menu.json + images
+  into a fresh Supabase project (version 1, draft, branches, OWNER_EMAIL allowlist).
+- `npm run backup` / `npm run restore -- backups/<folder> --env .env.client [--force]`:
+  versions, draft, branches, allowlist + all bucket files; scripts read ONE env file.
+- `node scripts/supabase-test.mjs [--no-browser]`: LOCAL stack only (`supabase start`, Docker):
+  db reset, seed, RLS as anon / non-owner / owner, backup->wipe->restore, tablet sync.
 - `node scripts/sync-test.mjs [url]`: menu sync against a fake remote (valid / invalid update,
   offline, interrupted download, apply only at idle, branches, scheduled check). Uses the
   **dev-only** `?remote=<json url>` and `?sync=<seconds>` overrides. All checks must PASS.
@@ -162,6 +168,15 @@ then tell the user what to test on the tablet.
   `pending` in IndexedDB `kb-menu`. It is applied **only** in the idle reset (`syncAtIdle()`
   -> `Root` remounts `App`) or at the next launch. Synced images are shown via `blob:` URLs.
   Remote sources implement `RemoteSource` (`remote.ts`). Debug overlay shows sync status.
+- **Supabase (5b).** Config only from env (`src/config.ts`, `.env.example`): `VITE_SUPABASE_URL`,
+  `VITE_SUPABASE_PUBLISHABLE_KEY` (browser), `SUPABASE_SECRET_KEY` + `OWNER_EMAIL` (scripts only;
+  `vite.config.ts` refuses to build if a `VITE_` var holds a secret key). Schema/RLS/bucket only
+  in `supabase/migrations` (never in the dashboard). **Image paths in menu data are always
+  relative** (validator rejects URLs); a stored copy remembers `source` + `imageBase`, and a
+  different source re-downloads even at the same version number. Tablet reads REST with the
+  `apikey` header only (no supabase-js in the tablet bundle). Owner = logged in + e-mail in
+  `admin_users` (`is_owner()`); versions are immutable except `published`/`note`; publish via
+  `publish_menu()`. Photo files must get NEW names when replaced (tablets cache by URL).
 - Branch: `?branch=slug` is stored in localStorage `kb-branch` (`?branch=` clears it);
   products with that slug in `hiddenInBranches` are hidden, with their recommendations, and
   categories left empty only by hiding disappear.

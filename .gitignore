@@ -26,3 +26,10 @@ screenshots
 
 # Original product photos for "npm run images" (large; keep them outside git or in cloud storage)
 photos/
+
+# Supabase backups (npm run backup): menu data + the owner's e-mail address
+backups/
+# Env files hold keys; only .env.example is committed
+.env
+.env.*
+!.env.example
