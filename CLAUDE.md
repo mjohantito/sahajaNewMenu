@@ -118,6 +118,11 @@ then tell the user what to test on the tablet.
 ## Commands
 
 - `npm run dev`: dev server (exposed on the LAN so the tablet can open it)
+- `npm run dev:admin`: same dev server, opens /admin/. Dev + preview print an "Admin:" URL
+  (plugin `kb-admin-routes` in vite.config.ts rewrites /admin, /admin/<path> -> admin page;
+  vercel.json has the same rewrite).
+- `npm run test:routes` (after build): fails if any /admin URL serves the tablet menu in dev,
+  preview or under the vercel.json rules (Vercel's own route compiler). Must PASS.
 - `npm test`: admin logic unit tests (`scripts/admin-unit.test.mjs`, node:test, imports the TS directly)
 - `node scripts/admin-e2e.mjs [outDir]`: LOCAL stack only: `/admin` in Chrome (non-owner, autosave,
   uploads incl. the Safari WASM path, Pratinjau, publish, rollback, logout) + phone/laptop

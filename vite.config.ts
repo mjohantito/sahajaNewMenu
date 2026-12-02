@@ -1,6 +1,6 @@
 import legacy from '@vitejs/plugin-legacy'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
 
 // The tablet (Huawei MatePad SE 11, HarmonyOS 2.0) ships an older Chromium-based
 // engine whose exact version is unknown. The modern bundle is compiled to ES2018-level
@@ -24,10 +24,48 @@ export function assertNoSecretsInBundle(mode: string) {
   }
 }
 
+/**
+ * Serves the owner's page for `/admin`, `/admin/` and any `/admin/<path>` that is not a file,
+ * in `npm run dev` AND `npm run preview`. Vite's own fallback maps only `/admin/` (trailing
+ * slash) to admin/index.html and sends everything else to the tablet's index.html. Vercel
+ * gets the same rule from vercel.json. Also prints the admin URLs next to Vite's own.
+ * Checked by scripts/routes-test.mjs.
+ */
+export const ADMIN_PAGE = /^\/admin(?:\/(?!assets\/)[^.]*)?$/
+function adminRoutes(): Plugin {
+  const rewrite: Connect.NextHandleFunction = (req, _res, next) => {
+    const [path, query] = (req.url || '').split('?')
+    if (ADMIN_PAGE.test(path)) req.url = `/admin/index.html${query !== undefined ? `?${query}` : ''}`
+    next()
+  }
+  const announce = (server: { printUrls: () => void; resolvedUrls: { local: string[]; network: string[] } | null; config: { logger: { info: (m: string) => void } } }) => {
+    const print = server.printUrls.bind(server)
+    server.printUrls = () => {
+      print()
+      const urls = server.resolvedUrls
+      if (!urls) return
+      for (const u of urls.local) server.config.logger.info(`  ➜  Admin:   ${u}admin/`)
+      for (const u of urls.network) server.config.logger.info(`  ➜  Admin:   ${u}admin/  (LAN)`)
+    }
+  }
+  return {
+    name: 'kb-admin-routes',
+    configureServer(server) {
+      server.middlewares.use(rewrite)
+      announce(server)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(rewrite)
+      announce(server)
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   assertNoSecretsInBundle(mode)
   return {
     plugins: [
+      adminRoutes(),
       react(),
       legacy({
         modernTargets: ['chrome >= 64', 'android >= 64', 'safari >= 12'],

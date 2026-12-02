@@ -8,16 +8,39 @@ phone); tablets download each published version and keep working without interne
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173 (also shown with a LAN address for the tablet)
+npm run dev        # tablet menu AND admin page, on localhost and the LAN
+npm run dev:admin  # the same server, but also opens the admin page in the browser
 npm run build      # production build in dist/ (tablet menu + dist/admin/)
-npm run preview    # serve the production build
+npm run preview    # serve the production build (tablet menu + admin, like Vercel)
 npm test           # unit tests of the admin page's logic (no browser, no Supabase)
+npm run test:routes  # after a build: /admin really serves the admin (dev, preview, Vercel rules)
 ```
 
-The owner's editing page is at **http://localhost:5173/admin/** (see "Admin page" below).
+One server serves both pages. `npm run dev` (and `npm run preview`) print all the URLs:
+
+```
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: http://192.168.1.20:5173/
+  ➜  Admin:   http://localhost:5173/admin/
+  ➜  Admin:   http://192.168.1.20:5173/admin/  (LAN)
+```
+
+| What | `npm run dev` | `npm run preview` | Deployed (Vercel) |
+|---|---|---|---|
+| Tablet menu | `http://localhost:5173/` | `http://localhost:4173/` | `https://<site>/` |
+| Admin page | `http://localhost:5173/admin/` | `http://localhost:4173/admin/` | `https://<site>/admin/` |
+| On a phone/tablet (same Wi-Fi) | `http://<LAN-IP>:5173/` and `…/admin/` | `http://<LAN-IP>:4173/` and `…/admin/` | same as above |
+
+`/admin`, `/admin/` and any `/admin/<path>` all open the admin page. Vite's own fallback only
+handles `/admin/` (with the slash) and sends everything else to the tablet menu, so a small
+plugin in `vite.config.ts` (`kb-admin-routes`) rewrites them for dev and preview, and
+`vercel.json` has the same rule for Vercel (files such as `/admin/assets/*.js` are still
+served as files). `npm run test:routes` fails if any of these serves the tablet menu instead.
 
 To open the dev server on the tablet, connect the tablet to the same Wi-Fi as this computer
-and open the "Network" URL that `npm run dev` prints (e.g. `http://192.168.1.20:5173`).
+and open the "Network" URL that `npm run dev` prints (e.g. `http://192.168.1.20:5173`). The
+LAN address uses plain http, so the admin page works there too, but log in only on your own
+Wi-Fi.
 
 ## Layout
 
@@ -464,6 +487,7 @@ from it. It never touches a hosted project. `supabase stop` shuts it down.
 |---|---|---|
 | `npm test` | nothing | admin logic: validator rules with Indonesian messages, hashed photo names (SHA-256 vs Node's), draft editing, change summary, photo maths |
 | `node scripts/supabase-test.mjs` | `supabase start` | migrations, row-level security (tablet / logged-in stranger / owner, incl. `ping()` and the admin's own calls refused for a non-owner), the admin data layer (autosave conflicts, publish, rollback, hashed upload, photo cleanup), backup → restore, tablet sync |
+| `npm run test:routes` | `npm run build` first | `/admin`, `/admin/`, `/admin/<path>` serve the admin page and `/` the tablet menu in `npm run dev`, `npm run preview` and under the `vercel.json` rules (compiled with Vercel's own `@vercel/routing-utils`), incl. the `noindex` header and that asset files stay files |
 | `node scripts/admin-e2e.mjs` | `supabase start` | `/admin` in Chrome: non-owner message, autosave, cut-out + photo upload (incl. Safari's WebAssembly path), Pratinjau, Terbitkan, rollback, logout; saves phone/laptop screenshots to `screenshots/admin/` |
 
 Both Supabase scripts reset the LOCAL database first. If `supabase start` fails to pull a
