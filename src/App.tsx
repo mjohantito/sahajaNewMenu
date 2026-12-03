@@ -12,6 +12,7 @@ import { useTheme } from './hooks/useTheme.ts'
 import { useViewportGuard } from './hooks/useViewportGuard.ts'
 import { useMenuState } from './state/useMenuState.ts'
 import { useOptions } from './state/useOptions.ts'
+import { applyUpdateAtIdle } from './pwa.ts'
 import { syncAtIdle } from './sync/menuSync.ts'
 
 /**
@@ -37,7 +38,9 @@ export default function App({ onMenuChanged }: { onMenuChanged: () => void }) {
     useCallback(() => {
       const a = document.activeElement as HTMLElement | null
       if (a && a.blur) a.blur()
-      if (syncAtIdle()) return onMenuChanged()
+      // A new app version (service worker) reloads the page here; that reload also applies a
+      // downloaded menu version (bootMenu), so it goes first. Otherwise a new menu remounts.
+      if (!applyUpdateAtIdle() && syncAtIdle()) return onMenuChanged()
       m.reset()
       options.reset()
       setAllOpen(false)

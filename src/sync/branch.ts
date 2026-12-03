@@ -43,3 +43,21 @@ export function currentBranch(): string | null {
 export function setBranchOverride(slug: string | null) {
   cached = slug && SLUG.test(slug) ? slug : null
 }
+
+/**
+ * Stores this tablet's branch (null = every product) and restarts the menu with it. Used by
+ * the debug box's branch panel, the on-device fallback to ?branch=. Reloads without any URL
+ * parameters, so the stored value is what counts (as in the installed app).
+ */
+export function setStoredBranch(slug: string | null) {
+  const v = slug ? slug.trim().toLowerCase() : ''
+  if (v && !SLUG.test(v)) return false
+  try {
+    if (v) localStorage.setItem(KEY, v)
+    else localStorage.removeItem(KEY)
+  } catch {
+    return false
+  }
+  window.location.replace(window.location.pathname)
+  return true
+}

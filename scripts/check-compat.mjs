@@ -99,6 +99,9 @@ if (distOnly) {
     // arrow functions and object spread (Chrome 60), so ES2018 is the right bar, not ES5.
     // It only loads on engines too old for the modern bundle; Chrome 80 uses the modern one.
     execFileSync('npx', ['es-check', 'es2018', ...legacy], { stdio: 'inherit' })
+    // The service worker (vite-plugin-pwa / Workbox) is not transpiled by Vite: keep it <= ES2018 too.
+    const sw = readdirSync('dist').filter((f) => f === 'sw.js' || /^workbox-.*\.js$/.test(f)).map((f) => join('dist', f))
+    if (sw.length) execFileSync('npx', ['es-check', 'es2018', ...sw], { stdio: 'inherit' })
   } catch {
     failed = true
   }

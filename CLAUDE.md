@@ -23,8 +23,9 @@ bar if it ever appears (alt text = brand name). Everything else in BRIEF.md stil
   network calls are the background menu sync (never blocks the UI, never required).
   Phase 5 adds the service worker (vite-plugin-pwa); the app ships as an installed PWA on
   Vercel (no Capacitor/APK).
-- **Target device:** Huawei MatePad SE 11, landscape, ~1280x800 CSS px, HarmonyOS 2.0
-  (older Chromium engine, likely no Google services). Layout must be fluid from
+- **Target device:** a Xiaomi/Redmi Android tablet with Chrome (model not decided yet:
+  3:2 or 16:10), landscape, installed as a fullscreen PWA. Originally a Huawei MatePad SE 11
+  (~1280x800, older engine), so the old-browser baseline stays. Layout must be fluid from
   1024x640 to 1920x1200. Never hardcode the viewport size.
 - **Old-browser baseline (Chrome 80 / ES2018).** `@vitejs/plugin-legacy` builds a modern
   bundle (compiled for Chrome 64+, ES2018 syntax) plus a legacy fallback. In CSS do NOT use: flexbox `gap` (Chrome 84;
@@ -104,7 +105,7 @@ Work in phases and **stop after each one** for the user to review on the tablet:
    - 5a. Data layer: shared validator, MenuSource (bundled + synced copy), sync, branches. (done)
    - 5b. Supabase backend: migrations, RLS, storage bucket, seed, backup/restore, docs. (done)
    - 5c. `/admin` (Indonesian, phone-friendly, separate build): drafts, photo upload, publish, history. (done)
-   - 5d. vite-plugin-pwa, manifest, wake lock, offline test, Vercel + tablet setup README.
+   - 5d. vite-plugin-pwa, manifest, wake lock, offline test, Vercel + tablet setup README. (done)
 
 **Testing caveat:** the user currently tests on an **iPad Air 5 (modern Safari)**, not the
 MatePad. Old-engine behaviour is unverified, so keep the baseline strictly and include an
@@ -123,6 +124,10 @@ then tell the user what to test on the tablet.
   vercel.json has the same rewrite).
 - `npm run test:routes` (after build): fails if any /admin URL serves the tablet menu in dev,
   preview or under the vercel.json rules (Vercel's own route compiler). Must PASS.
+- `npm run test:pwa`: LOCAL stack only: builds a copy pointed at it, serves it on localhost:
+  installability (CDP, persistent profile), offline reload, SW update only at idle (+ menu in
+  the same reload), branch survives relaunch, debug branch panel, wake lock. Must PASS.
+- `node scripts/gen-icons.mjs`: PWA icons -> public/icons (from docs/reference/logo.png if present)
 - `npm test`: admin logic unit tests (`scripts/admin-unit.test.mjs`, node:test, imports the TS directly)
 - `node scripts/admin-e2e.mjs [outDir]`: LOCAL stack only: `/admin` in Chrome (non-owner, autosave,
   uploads incl. the Safari WASM path, Pratinjau, publish, rollback, logout) + phone/laptop
@@ -257,6 +262,14 @@ then tell the user what to test on the tablet.
   `kb-preview` (`src/previewHandoff.ts`, import-free), no sync, no storage, branch override
   in memory only. Parsed with `Response.json()`: a `JSON.parse` in tablet code adds ~4 KB of
   core-js polyfill to the tablet's polyfills chunk.
+- **PWA (5d).** `VitePWA` in vite.config.ts (tablet build only): precache shell + legacy
+  bundle + woff2 + public/images + icons; NO runtime caching (synced photos are src/sync's);
+  `/admin` excluded (globIgnores + navigateFallbackDenylist). `registerType: 'prompt'`:
+  `src/pwa.ts` registers, checks every 30 min + online, and `applyUpdateAtIdle()` in App's
+  idle reset activates a waiting SW (reload), BEFORE syncAtIdle (the reload applies a pending
+  menu via bootMenu). Never skipWaiting/clientsClaim. `src/wakeLock.ts` (feature-detected).
+  Branch fallback: debug box BranchPanel -> `setStoredBranch()` (branch.ts). `__APP_BUILD__`
+  (KB_BUILD_ID) shown in the debug box. vercel.json: sw.js + manifest no-cache, /assets immutable.
 - Idle reset (`useIdleReset.ts`): 2 min without pointer/touch/key; `?idle=N` = N seconds for
   testing. Resets menu state, options, search, overlays, rail + sheet scroll (via `resetKey`);
   keeps the theme.

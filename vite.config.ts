@@ -1,6 +1,7 @@
 import legacy from '@vitejs/plugin-legacy'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 // The tablet (Huawei MatePad SE 11, HarmonyOS 2.0) ships an older Chromium-based
 // engine whose exact version is unknown. The modern bundle is compiled to ES2018-level
@@ -61,6 +62,63 @@ function adminRoutes(): Plugin {
   }
 }
 
+/** Brand colours for the manifest (keep in sync with src/styles/tokens.css). */
+const CREAM = '#FFFADD'
+
+/**
+ * Installable, offline tablet menu (step 5d). Workbox precaches the app shell (HTML, JS incl.
+ * the legacy bundle, CSS), the fonts and the bundled menu's photos (public/images): the
+ * bundled menu itself is inside the JS. Synced menus and their photos are stored by
+ * src/sync (IndexedDB + Cache API "kb-images-v1"), so there is NO runtime caching here.
+ * /admin is left alone completely: not precached (it is a separate, later build anyway) and
+ * excluded from the navigation fallback, so the owner always gets the live admin from the
+ * network. A new service worker waits until the idle reset (src/pwa.ts), never mid-use.
+ */
+const pwa = () =>
+  VitePWA({
+    registerType: 'prompt', // we decide when a new version takes over (src/pwa.ts)
+    injectRegister: false, // registered in src/pwa.ts
+    filename: 'sw.js',
+    manifestFilename: 'manifest.webmanifest',
+    includeAssets: [],
+    manifest: {
+      id: '/',
+      name: 'Kedai Bersahaja',
+      short_name: 'Bersahaja',
+      description: 'Menu digital Kedai Kopi Bersahaja',
+      lang: 'id',
+      dir: 'ltr',
+      // No ?branch= here: the branch is stored on the device (src/sync/branch.ts) and read
+      // on every launch, so one manifest serves every tablet.
+      start_url: '/',
+      scope: '/',
+      display: 'fullscreen',
+      display_override: ['fullscreen', 'standalone'],
+      orientation: 'landscape',
+      theme_color: CREAM,
+      background_color: CREAM,
+      categories: ['food'],
+      icons: [
+        { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    },
+    workbox: {
+      globPatterns: ['**/*.{js,css,html,woff2,svg,png,webp}'],
+      // woff: woff2 is enough for every engine that runs a service worker.
+      globIgnores: ['admin/**', '**/*.woff', 'icons/apple-touch-icon-180.png'],
+      navigateFallback: 'index.html',
+      navigateFallbackDenylist: [/^\/admin(?:[/?#]|$)/],
+      cleanupOutdatedCaches: true,
+      skipWaiting: false,
+      clientsClaim: false,
+      runtimeCaching: [],
+      maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+    },
+    devOptions: { enabled: false }, // dev server: no service worker (it would cache dev files)
+  })
+
 export default defineConfig(({ mode }) => {
   assertNoSecretsInBundle(mode)
   return {
@@ -72,7 +130,12 @@ export default defineConfig(({ mode }) => {
         modernPolyfills: true,
         targets: ['chrome >= 61', 'android >= 61'],
       }),
+      pwa(),
     ],
+    define: {
+      // Shown in the debug box; also makes every build a new app version for the service worker.
+      __APP_BUILD__: JSON.stringify(process.env.KB_BUILD_ID || new Date().toISOString().slice(0, 16).replace('T', ' ')),
+    },
     build: {
       cssTarget: 'chrome80',
       // Tablet menu only (index.html). The owner's /admin page is a SEPARATE build

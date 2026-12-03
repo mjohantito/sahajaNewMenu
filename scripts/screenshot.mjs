@@ -13,7 +13,9 @@ const sizes = [
   { w: 1920, h: 1200, dpr: 1 },
   { w: 1024, h: 640, dpr: 1 }, // smallest supported
   { w: 1366, h: 860, dpr: 2 }, // the user's test iPad (Safari reports ~1373x922 at 100% zoom)
-  { w: 1280, h: 854, dpr: 2.5 }, // 3:2 tablet (possible Xiaomi alternative)
+  { w: 1280, h: 854, dpr: 2.5 }, // 3:2 tablet (Xiaomi Pad 7 class, 3200x2136)
+  { w: 1200, h: 800, dpr: 2 }, // 3:2 tablet at a larger display size setting
+  { w: 1440, h: 900, dpr: 2 }, // 16:10 tablet at a smaller display size (e.g. 2880x1800 panels)
 ]
 
 const browser = await chromium.launch({ channel: 'chrome' })

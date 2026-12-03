@@ -14,7 +14,9 @@ import './styles/global.css'
 import App from './App.tsx'
 import { installKioskGuards } from './kiosk.ts'
 import { isPreviewUrl, startPreview } from './preview.ts'
+import { startPwa } from './pwa.ts'
 import { bootMenu, startSync } from './sync/menuSync.ts'
+import { startWakeLock } from './wakeLock.ts'
 
 installKioskGuards()
 
@@ -40,6 +42,8 @@ function boot() {
     rendered = true
     mount()
     startSync()
+    startPwa()
+    startWakeLock()
   }
   window.setTimeout(render, 2500)
   bootMenu(() => !rendered).then(render, render)

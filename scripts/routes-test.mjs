@@ -107,6 +107,14 @@ function vercelChecks() {
     check(r.kind === 'tablet' && !r.headers['X-Robots-Tag'], `${p} -> tablet menu, indexable`)
   }
   for (const a of [adminAsset, tabletAsset]) check(served(a).kind === 'file', `${a} -> the file itself`)
+  // PWA (5d): the service worker and manifest must always be revalidated (tablets would keep
+  // an old app otherwise); content-hashed files can be cached forever.
+  for (const f of ['/sw.js', '/manifest.webmanifest']) {
+    const r = served(f)
+    check(r.kind === 'file' && r.headers['Cache-Control'] === 'no-cache', `${f} -> the file, Cache-Control: no-cache`)
+  }
+  check(served(tabletAsset).headers['Cache-Control'] === 'public, max-age=31536000, immutable', `${tabletAsset} cached for a year (hashed name)`)
+  check(!served('/').headers['Cache-Control'], '/ (index.html) keeps Vercel\'s default revalidation')
   check(served('/admin/assets/missing.js').kind === '404', '/admin/assets/missing.js -> 404, not the admin page')
 }
 

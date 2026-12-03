@@ -58,6 +58,8 @@
   font-size: 0.875rem;
   font-family: Menlo, Consolas, "Roboto Mono", monospace;
   box-shadow: var(--shadow-lift);
+  max-height: calc(var(--app-h, 100vh) - 2rem);
+  overflow-y: auto;
 }
 .debug dl {
   margin: 0;
@@ -76,6 +78,55 @@
   font-weight: 400 !important;
   word-break: break-all;
   font-size: 0.75rem;
+}
+.debug__branch {
+  margin-top: var(--s-2);
+  padding-top: var(--s-1);
+  border-top: 1px solid rgba(255, 250, 221, 0.2);
+  font-family: var(--font-sans);
+}
+.debug__branch-title {
+  margin: 0 0 var(--s-1);
+  font-weight: 700;
+}
+.debug__branch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 -4px var(--s-1);
+}
+.debug__branch-row > * {
+  margin: 4px; /* no flexbox gap in the Chrome 80 baseline */
+}
+.debug__btn {
+  min-height: var(--control-h);
+  padding: 0 16px;
+  border: 1px solid rgba(255, 250, 221, 0.4);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: #fffadd;
+  font: 600 0.875rem var(--font-sans);
+}
+.debug__btn.is-on {
+  background: #fffadd;
+  color: #0f1a15;
+}
+.debug__input {
+  flex: 1 1 12rem;
+  min-height: var(--control-h);
+  padding: 0 12px;
+  border: 1px solid rgba(255, 250, 221, 0.4);
+  border-radius: 12px;
+  background: rgba(255, 250, 221, 0.08);
+  color: #fffadd;
+  font: 400 1rem var(--font-sans);
+}
+.debug__muted {
+  opacity: 0.7;
+}
+.debug__error {
+  margin: 0;
+  color: #f2b8a8;
 }
 .debug__hint {
   margin-top: var(--s-1);
