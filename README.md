@@ -264,8 +264,14 @@ current Chrome or Safari.
   header shows "Tersimpan" / "Menyimpan…" / "Belum tersimpan" (retries every 5 s). If the
   draft was saved from another device in the meantime, the page asks which version to keep.
 - **Pratinjau:** the draft inside the real tablet menu (`/?pratinjau`, drawn at 1280x800 and
-  scaled to fit), optionally as a branch sees it. Preview mode never syncs or stores anything,
-  so it can't affect a tablet.
+  scaled to fit), optionally as a branch sees it, shown over the screen it was opened from
+  (`#/pratinjau?kembali=produk/<id>`). **"Kembali"** always returns to that screen with the
+  same draft, scroll position and unsaved edits: it navigates to the address in the URL
+  instead of using the browser history, so it also works after reloading the preview or when
+  the preview link was opened directly. "Tab baru" opens the tablet page on its own with a
+  "Kembali ke pengelola menu" button (only in preview mode). The preview only reads the
+  draft: it never saves, publishes or calls Supabase, and the preview page never syncs or
+  stores anything, so it can't affect a tablet.
 - **Terbitkan:** runs the shared validator (Indonesian messages, links to the product), checks
   that every photo is in the bucket, lists what changes compared with the live version, asks
   for confirmation and calls `publish_menu()` with an optional note. Errors block publishing;
@@ -488,7 +494,7 @@ from it. It never touches a hosted project. `supabase stop` shuts it down.
 | `npm test` | nothing | admin logic: validator rules with Indonesian messages, hashed photo names (SHA-256 vs Node's), draft editing, change summary, photo maths |
 | `node scripts/supabase-test.mjs` | `supabase start` | migrations, row-level security (tablet / logged-in stranger / owner, incl. `ping()` and the admin's own calls refused for a non-owner), the admin data layer (autosave conflicts, publish, rollback, hashed upload, photo cleanup), backup → restore, tablet sync |
 | `npm run test:routes` | `npm run build` first | `/admin`, `/admin/`, `/admin/<path>` serve the admin page and `/` the tablet menu in `npm run dev`, `npm run preview` and under the `vercel.json` rules (compiled with Vercel's own `@vercel/routing-utils`), incl. the `noindex` header and that asset files stay files |
-| `node scripts/admin-e2e.mjs` | `supabase start` | `/admin` in Chrome: non-owner message, autosave, cut-out + photo upload (incl. Safari's WebAssembly path), Pratinjau, Terbitkan, rollback, logout; saves phone/laptop screenshots to `screenshots/admin/` |
+| `node scripts/admin-e2e.mjs` | `supabase start`; WebKit once: `npx playwright-core install webkit` | `/admin` in Chrome: non-owner message, autosave, cut-out + photo upload (incl. Safari's WebAssembly path), Pratinjau, Terbitkan, rollback, logout. Pratinjau → "Kembali" in Chrome **and WebKit (Safari)**, portrait + landscape: unsaved edit and scroll kept, after a reload, opened directly (no history), "Tab baru"; the preview publishes nothing and never writes the draft. Saves phone/laptop screenshots to `screenshots/admin/` |
 
 Both Supabase scripts reset the LOCAL database first. If `supabase start` fails to pull a
 `postgrest` image after `supabase link`, the CLI is using the hosted project's version

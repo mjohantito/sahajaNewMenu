@@ -247,7 +247,11 @@ then tell the user what to test on the tablet.
   passed in), `draft.ts`, `diff.ts`, `checks.ts`, `photoNames.ts` (pure-JS SHA-256: no
   crypto.subtle on LAN http), `imageMath.ts`; `photo.ts` is the canvas pipeline (WASM WebP
   fallback for Safari). Hash routes (`#/produk/<id>`…); `ProductEdit` is keyed by id.
-  Autosave: `useDraft.ts` (0.8 s debounce, `updated_at` conflict check). Helper SQL:
+  Autosave: `useDraft.ts` (0.8 s debounce, `updated_at` conflict check). Pratinjau is an
+  overlay route `#/pratinjau?kembali=<route>` over the still-mounted screen; "Kembali" =
+  `leavePreview()` (location.replace of the hash, NEVER history.back: it leaves the admin or
+  gets eaten by the iframe in Safari). One iframe, reloaded via `contentWindow.location.replace`.
+  The preview must stay read-only (no store.edit/flush, no API). e2e covers Chrome + WebKit. Helper SQL:
   `ping()` (anon keep-alive, `.github/workflows/keep-alive.yml`) and `menu_image_paths()`.
 - **Pratinjau** (`src/preview.ts`): `/?pratinjau` reads the draft from localStorage
   `kb-preview` (`src/previewHandoff.ts`, import-free), no sync, no storage, branch override

@@ -4,13 +4,14 @@
 // Steps: db reset + seed -> Vite dev server on :5175 with the local keys -> a non-owner login
 // (friendly message) -> the owner edits, uploads a cut-out (and a photo through the Safari
 // WebAssembly encoder path), previews, publishes, rolls back, reorders, cleans up, logs out.
-// Checks what tablets get through the REST API at each step.
+// Checks what tablets get through the REST API at each step. The "Kembali" round trip of
+// Pratinjau runs in Chrome AND WebKit (Safari's engine), portrait and landscape.
 import { createClient } from '@supabase/supabase-js'
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chromium } from 'playwright-core'
+import { chromium, webkit } from 'playwright-core'
 import sharp from 'sharp'
 
 const outDir = process.argv[2] || 'screenshots/admin'
@@ -284,6 +285,112 @@ try {
   check(true, 'photo check: everything in use (recent uploads are kept)')
   await shot('09-lainnya')
   const storage = await ctx.storageState()
+
+  // ---------------------------------------------------------- Pratinjau -> Kembali
+  const versionCount = async () => (await admin.from('menu_versions').select('version', { count: 'exact', head: true })).count
+  const draftStamp = async () => (await admin.from('menu_draft').select('updated_at').eq('id', 1)).data[0].updated_at
+  const apiHost = new URL(url).host
+
+  async function previewBackChecks(engine, name, viewport) {
+    const label = `${name} ${viewport.width > viewport.height ? 'landscape' : 'portrait'}`
+    console.log(`\n# Pratinjau -> Kembali (${label})`)
+    const b = engine === chromium ? browser : await engine.launch()
+    const c = await b.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true, storageState: storage, reducedMotion: 'reduce' })
+    const pg = await c.newPage()
+    pg.on('pageerror', (e) => problems.push(`pageerror (${label}): ${e.message}`))
+    const hash = () => pg.evaluate(() => decodeURIComponent(location.hash))
+    const editorShown = async (id) =>
+      (await pg.locator('.preview').count()) === 0 && (await pg.locator('.topbar').isVisible()) && (await hash()) === `#/produk/${id}` && (await pg.getByLabel('Harga normal', { exact: true }).isVisible())
+    const versionsBefore = await versionCount()
+    try {
+      // 1. unsaved edit + scroll position survive the round trip, no page reload
+      await pg.goto(`${base}/admin/#/produk/es-kopi-susu`)
+      await pg.waitForSelector('text=Harga normal')
+      const nameInput = pg.getByLabel('Nama', { exact: true })
+      const original = await nameInput.inputValue()
+      await pg.evaluate(() => (window.__noReload = true))
+      await nameInput.fill(`${original} Spesial`) // (scrolls the field into view)
+      await pg.getByText('Harga normal', { exact: true }).scrollIntoViewIfNeeded()
+      const y = await pg.evaluate(() => window.scrollY)
+      await pg.tap('.topbar >> text=Pratinjau') // within the 0.8 s autosave delay: still unsaved
+      await pg.waitForSelector('.preview iframe')
+      check((await hash()) === '#/pratinjau?kembali=produk/es-kopi-susu', `${label}: preview URL remembers the editor screen (${await hash()})`)
+      await pg.frameLocator('.preview iframe').locator(`text=${original} Spesial`).first().waitFor({ timeout: 15000 })
+      check((await pg.frameLocator('.preview iframe').locator('[data-testid=preview-back-tab]').count()) === 0, `${label}: preview shows the unsaved edit; no extra back button inside the frame`)
+      await pg.tap('[data-testid=preview-back]')
+      await pg.waitForSelector('.preview', { state: 'detached', timeout: 5000 })
+      const y2 = await pg.evaluate(() => window.scrollY)
+      check(await editorShown('es-kopi-susu'), `${label}: Kembali -> editor of the same product (${await hash()})`)
+      check((await nameInput.inputValue()) === `${original} Spesial` && (await pg.evaluate(() => window.__noReload === true)), `${label}: unsaved edit still there, page not reloaded`)
+      check(Math.abs(y2 - y) <= 30, `${label}: same scroll position (${y} -> ${y2})`)
+      await pg.waitForSelector('.save--saved', { timeout: 15000 })
+      check((await draftRow()).products.find((x) => x.id === 'es-kopi-susu').name === `${original} Spesial`, `${label}: the edit is autosaved as usual`)
+      await nameInput.fill(original)
+      await pg.waitForSelector('.save--pending, .save--saving')
+      await pg.waitForSelector('.save--saved', { timeout: 15000 })
+
+      // From here on, nothing may write the draft.
+      const stamp = await draftStamp()
+
+      // 2. reload of the preview, then Kembali
+      await pg.tap('.topbar >> text=Pratinjau')
+      await pg.waitForSelector('.preview iframe')
+      await pg.reload()
+      await pg.frameLocator('.preview iframe').locator('.slide.is-active .slide__name').waitFor({ timeout: 20000 })
+      await pg.tap('[data-testid=preview-back]')
+      await pg.waitForSelector('.preview', { state: 'detached', timeout: 5000 })
+      check((await editorShown('es-kopi-susu')) && (await nameInput.inputValue()) === original, `${label}: after reloading the preview, Kembali -> same product, draft intact`)
+
+      // 3. no history at all: the preview URL opened directly in a fresh tab
+      const fresh = await c.newPage()
+      await fresh.goto(`${base}/admin/#/pratinjau?kembali=${encodeURIComponent('produk/kopi-v60')}`)
+      await fresh.waitForSelector('.preview iframe')
+      const histLen = await fresh.evaluate(() => history.length)
+      await fresh.tap('[data-testid=preview-back]')
+      await fresh.waitForSelector('.preview', { state: 'detached', timeout: 5000 })
+      await fresh.waitForSelector('text=Harga normal')
+      const direct = await fresh.evaluate(() => [decodeURIComponent(location.hash), document.querySelectorAll('.preview').length].join(' '))
+      check(direct === '#/produk/kopi-v60 0', `${label}: opened directly (history.length ${histLen}), Kembali -> editor (${direct})`)
+      await fresh.goto(`${base}/admin/#/pratinjau`)
+      await fresh.waitForSelector('.preview iframe')
+      await fresh.tap('[data-testid=preview-back]')
+      await fresh.waitForSelector('.preview', { state: 'detached', timeout: 5000 })
+      check((await fresh.evaluate(() => location.hash)) === '#/produk', `${label}: preview without a return address, Kembali -> product list`)
+      await fresh.close()
+
+      // 4. "Tab baru": the tablet page in its own tab, with its own way back
+      await pg.tap('.topbar >> text=Pratinjau')
+      await pg.waitForSelector('.preview iframe')
+      const [tab] = await Promise.all([c.waitForEvent('page'), pg.click('[data-testid=preview-new-tab]')])
+      // API calls (data/auth) from the preview page; photos from the public bucket are fine.
+      const apiCalls = []
+      const onReq = (r) => {
+        const u = new URL(r.url())
+        if (u.host === apiHost && !u.pathname.startsWith('/storage/v1/object/public/')) apiCalls.push(`${r.method()} ${u.pathname}`)
+      }
+      tab.on('request', onReq)
+      await tab.waitForSelector('[data-testid=preview-back-tab]', { timeout: 20000 })
+      check((await tab.locator('html.is-preview').count()) === 1, `${label}: new tab shows the draft preview with a "Kembali ke pengelola menu" button`)
+      await tab.waitForLoadState('networkidle')
+      tab.off('request', onReq)
+      await tab.tap('[data-testid=preview-back-tab]')
+      await tab.waitForSelector('text=Harga normal', { timeout: 20000 })
+      check((await tab.evaluate(() => decodeURIComponent(location.pathname + location.hash))) === '/admin/#/produk/es-kopi-susu', `${label}: new tab -> admin editor of the same product`)
+      check(apiCalls.length === 0, `${label}: the preview page made no Supabase data/auth requests (${apiCalls.join(', ') || 'none'})`)
+      await tab.close()
+      await pg.tap('[data-testid=preview-back]')
+      await pg.waitForSelector('.preview', { state: 'detached', timeout: 5000 })
+
+      // 5. the preview never published anything or changed the draft
+      check((await versionCount()) === versionsBefore, `${label}: no version published by the preview`)
+      check((await draftStamp()) === stamp, `${label}: draft not written by the preview`)
+    } finally {
+      await c.close()
+      if (b !== browser) await b.close()
+    }
+  }
+  for (const [engine, name] of [[chromium, 'Chrome'], [webkit, 'WebKit/Safari']])
+    for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) await previewBackChecks(engine, name, viewport)
 
   // ---------------------------------------------------------- more screenshots
   console.log('\n# screenshots')

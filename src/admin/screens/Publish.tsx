@@ -4,7 +4,7 @@ import * as api from '../lib/api.ts'
 import { publishChecks } from '../lib/checks.ts'
 import { diffMenus, menusEqual } from '../lib/diff.ts'
 import { forPublish } from '../lib/draft.ts'
-import { go, type ScreenProps } from '../Editor.tsx'
+import { go, openPreview, type ScreenProps } from '../Editor.tsx'
 import { supabase } from '../supabase.ts'
 import { Button, Confirm, Field, Icon, Notice } from '../ui.tsx'
 
@@ -152,7 +152,7 @@ export default function Publish({ store }: ScreenProps) {
         <Button kind="primary" block icon="send" disabled={!canPublish} onClick={() => setConfirm(true)}>
           Terbitkan ke tablet
         </Button>
-        <Button kind="ghost" block icon="eye" onClick={() => go('pratinjau')}>
+        <Button kind="ghost" block icon="eye" onClick={openPreview}>
           Lihat pratinjau dulu
         </Button>
       </section>

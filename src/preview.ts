@@ -31,7 +31,45 @@ export function startPreview(): Promise<boolean> {
       setBranchOverride(h.branch)
       setActiveMenu(h.data, {}, h.imageBase)
       document.documentElement.classList.add('is-preview')
+      addBackButton()
       return true
     })
     .catch(() => false)
+}
+
+/** Inside the admin's preview frame (the admin bar has "Kembali" there). */
+function inFrame() {
+  try {
+    return window.self !== window.top
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Preview opened in its own tab ("Tab baru", or reloaded there): a button back to the admin
+ * screen it came from (`&kembali=produk/es-kopi-susu`). Navigates explicitly, so it also works
+ * without browser history. Only ever shown in preview mode, never on the guest menu.
+ */
+function addBackButton() {
+  if (inFrame()) return
+  const m = /[?&]kembali=([^&#]*)/.exec(window.location.search)
+  let route = 'produk'
+  try {
+    const v = m ? decodeURIComponent(m[1]) : ''
+    if (/^(produk|kategori|terbitkan|riwayat|lainnya)(\/[a-z0-9-]+)?$/.test(v)) route = v
+  } catch {
+    /* keep the default */
+  }
+  const target = `${import.meta.env.BASE_URL}admin/#/${route}`
+  const a = document.createElement('a')
+  a.className = 'preview-back pressable'
+  a.href = target
+  a.textContent = '‹ Kembali ke pengelola menu'
+  a.setAttribute('data-testid', 'preview-back-tab')
+  a.addEventListener('click', (e) => {
+    e.preventDefault()
+    window.location.replace(target)
+  })
+  document.body.appendChild(a)
 }

@@ -40,7 +40,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
-body.has-dialog {
+body.has-dialog,
+body.has-preview {
   overflow: hidden;
 }
 h1,
@@ -1333,6 +1334,7 @@ div.item__row {
 .preview {
   position: fixed;
   inset: 0;
+  z-index: 40; /* over the editor (topbar/nav 20), under dialogs (50) */
   display: flex;
   flex-direction: column;
   background: #1b1f1d;
@@ -1347,6 +1349,9 @@ div.item__row {
 }
 .preview__bar .btn--ghost {
   color: #fffadd;
+}
+.preview__back {
+  flex: none;
 }
 .preview__title {
   flex: 1;
